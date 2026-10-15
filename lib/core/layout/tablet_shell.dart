@@ -28,7 +28,7 @@ class TabletShell extends StatelessWidget {
       body: Row(
         children: [
           NavigationRail(
-            selectedIndex: currentIndex,
+            selectedIndex: currentIndex < 7 ? currentIndex : 0,
             onDestinationSelected: (index) {
               context.go(appNavigationItems[index].route);
             },
@@ -39,7 +39,7 @@ class TabletShell extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
               child: Image.asset('assets/logo.png', width: 32, height: 32),
             ),
-            destinations: appNavigationItems.map((item) {
+            destinations: appNavigationItems.take(7).map((item) {
               return NavigationRailDestination(
                 icon: Icon(item.icon),
                 selectedIcon: Icon(
@@ -57,7 +57,7 @@ class TabletShell extends StatelessWidget {
                   child: IconButton(
                     icon: const Icon(Icons.settings_outlined),
                     onPressed: () {
-                      // context.go('/settings'); // Todo implement settings
+                      context.push('/profile');
                     },
                   ),
                 ),

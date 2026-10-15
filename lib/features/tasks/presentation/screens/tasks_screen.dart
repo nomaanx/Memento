@@ -8,18 +8,41 @@ import 'package:memento/core/widgets/memento_state_views.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:intl/intl.dart';
 
-class TasksScreen extends ConsumerWidget {
+import 'package:memento/features/projects/presentation/providers/project_provider.dart';
+
+class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TasksScreen> createState() => _TasksScreenState();
+}
+
+class _TasksScreenState extends ConsumerState<TasksScreen> {
+  String? _selectedProjectId = 'all';
+  String? _selectedPriority = 'all';
+
+  @override
+  Widget build(BuildContext context) {
     final tasksState = ref.watch(tasksProvider);
+    final projectsState = ref.watch(projectsProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tasks', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.filter_list_off),
+            onPressed: () {
+              setState(() {
+                _selectedProjectId = 'all';
+                _selectedPriority = 'all';
+              });
+            },
+            tooltip: 'Clear filters',
+          ),
+        ],
       ),
       body: tasksState.when(
         loading: () => const MementoLoadingState(message: 'Loading tasks...'),
@@ -27,8 +50,22 @@ class TasksScreen extends ConsumerWidget {
           description: 'Could not load your tasks.',
           onRetry: () => ref.read(tasksProvider.notifier).loadTasks(),
         ),
-        data: (tasks) {
-          if (tasks.isEmpty) {
+        data: (allTasks) {
+          final tasks = allTasks.where((t) {
+            if (_selectedProjectId != 'all') {
+              if (_selectedProjectId == 'none') {
+                if (t.projectId != null) return false;
+              } else {
+                if (t.projectId != _selectedProjectId) return false;
+              }
+            }
+            if (_selectedPriority != 'all') {
+              if (t.priority != _selectedPriority) return false;
+            }
+            return true;
+          }).toList();
+
+          if (tasks.isEmpty && allTasks.isEmpty) {
             return MementoEmptyState(
               title: 'No tasks yet',
               description: 'Capture something you need to get done.',
@@ -40,12 +77,69 @@ class TasksScreen extends ConsumerWidget {
               ),
             );
           }
-          
+
           final pendingTasks = tasks.where((t) => t.status != 'completed').toList();
           final completedTasks = tasks.where((t) => t.status == 'completed').toList();
 
           return CustomScrollView(
             slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.s),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _selectedProjectId,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+                            border: OutlineInputBorder(),
+                            labelText: 'Project',
+                          ),
+                          items: [
+                            const DropdownMenuItem(value: 'all', child: Text('All projects')),
+                            const DropdownMenuItem(value: 'none', child: Text('No project')),
+                            if (projectsState.hasValue)
+                              ...projectsState.value!.map((p) => DropdownMenuItem(
+                                value: p.id,
+                                child: Text(p.name, overflow: TextOverflow.ellipsis),
+                              )),
+                          ],
+                          onChanged: (value) => setState(() => _selectedProjectId = value),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.m),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _selectedPriority,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+                            border: OutlineInputBorder(),
+                            labelText: 'Priority',
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'all', child: Text('All priorities')),
+                            DropdownMenuItem(value: 'High', child: Text('High')),
+                            DropdownMenuItem(value: 'Medium', child: Text('Medium')),
+                            DropdownMenuItem(value: 'Low', child: Text('Low')),
+                          ],
+                          onChanged: (value) => setState(() => _selectedPriority = value),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (tasks.isEmpty && allTasks.isNotEmpty)
+                SliverFillRemaining(
+                  child: MementoEmptyState(
+                    title: 'No matches found',
+                    description: 'Try adjusting your filters.',
+                    icon: Icons.search_off,
+                  ),
+                ),
               if (pendingTasks.isNotEmpty) ...[
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.m, AppSpacing.l, AppSpacing.s),
@@ -63,7 +157,7 @@ class TasksScreen extends ConsumerWidget {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
-                      child: _TaskCard(task: pendingTasks[index]),
+                      child: TaskCard(task: pendingTasks[index]),
                     ),
                     childCount: pendingTasks.length,
                   ),
@@ -86,7 +180,7 @@ class TasksScreen extends ConsumerWidget {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
-                      child: _TaskCard(task: completedTasks[index]),
+                      child: TaskCard(task: completedTasks[index]),
                     ),
                     childCount: completedTasks.length,
                   ),
@@ -105,14 +199,12 @@ class TasksScreen extends ConsumerWidget {
       ),
     );
   }
-
-
 }
 
-class _TaskCard extends ConsumerWidget {
+class TaskCard extends ConsumerWidget {
   final AppTask task;
 
-  const _TaskCard({required this.task});
+  const TaskCard({required this.task, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

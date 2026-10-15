@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/core/theme/app_spacing.dart';
+import 'package:memento/core/theme/theme_mode_provider.dart';
 import 'package:memento/core/widgets/memento_button.dart';
 import 'package:memento/core/widgets/memento_text_field.dart';
 
@@ -129,26 +130,118 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              const SizedBox(height: AppSpacing.m),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  'Status: Active',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+
             ],
             
-            const SizedBox(height: AppSpacing.xxl),
+            const SizedBox(height: AppSpacing.l),
             const Divider(),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.m),
+
+            // Theme Settings
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'APPEARANCE & THEME',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            Consumer(
+              builder: (context, ref, _) {
+                final currentMode = ref.watch(themeModeProvider);
+                return SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('System'),
+                      icon: Icon(Icons.brightness_auto),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text('Light'),
+                      icon: Icon(Icons.light_mode),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text('Dark'),
+                      icon: Icon(Icons.dark_mode),
+                    ),
+                  ],
+                  selected: {currentMode},
+                  onSelectionChanged: (Set<ThemeMode> newSelection) {
+                    ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
+                  },
+                );
+              },
+            ),
+
+            const SizedBox(height: AppSpacing.l),
+            const Divider(),
+            const SizedBox(height: AppSpacing.m),
+
+            // University Modules Quick Navigation
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'WORKSPACE MODULES',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            _buildModuleTile(
+              context,
+              icon: Icons.flag_outlined,
+              title: 'Goals & Targets',
+              subtitle: 'Track measurable milestones and progress',
+              route: '/goals',
+            ),
+            _buildModuleTile(
+              context,
+              icon: Icons.calendar_month_outlined,
+              title: 'Calendar & Schedule',
+              subtitle: 'Integrated schedule and task deadlines',
+              route: '/calendar',
+            ),
+            _buildModuleTile(
+              context,
+              icon: Icons.attach_file_outlined,
+              title: 'Documents & Attachments',
+              subtitle: 'Local document metadata and file access',
+              route: '/documents',
+            ),
+            _buildModuleTile(
+              context,
+              icon: Icons.book_outlined,
+              title: 'Daily Journal',
+              subtitle: 'Mindset reflections and mood tracking',
+              route: '/journal',
+            ),
+            _buildModuleTile(
+              context,
+              icon: Icons.insights_outlined,
+              title: 'Productivity Analytics',
+              subtitle: 'Interactive charts and completion rates',
+              route: '/analytics',
+            ),
+            _buildModuleTile(
+              context,
+              icon: Icons.api_outlined,
+              title: 'Explore & REST Feeds',
+              subtitle: 'REST API & JSON demonstration (DummyJSON)',
+              route: '/explore',
+            ),
+
+            const SizedBox(height: AppSpacing.l),
+            const Divider(),
+            const SizedBox(height: AppSpacing.l),
             
             SizedBox(
               width: double.infinity,
@@ -162,9 +255,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.xl),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildModuleTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String route,
+  }) {
+    final theme = Theme.of(context);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: theme.colorScheme.primary, size: 22),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle, style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6), fontSize: 12)),
+      trailing: const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
+      onTap: () => context.push(route),
     );
   }
 }

@@ -21,6 +21,7 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
 
   @override
   FutureOr<List<Note>> build() async {
+    ref.watch(authStateProvider);
     if (_userId.isEmpty) return [];
     return _repository.getNotes(_userId);
   }

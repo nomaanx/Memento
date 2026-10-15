@@ -41,6 +41,35 @@ class NoteDetailsScreen extends ConsumerWidget {
                 icon: const Icon(Icons.edit),
                 onPressed: () => context.push('/notes/$noteId/edit', extra: note),
               ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Delete Note'),
+                      content: const Text('Are you sure you want to delete this note?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    await ref.read(notesProvider.notifier).deleteNote(noteId);
+                    if (context.mounted) {
+                      context.pop();
+                    }
+                  }
+                },
+              ),
             ],
           ),
           body: SingleChildScrollView(

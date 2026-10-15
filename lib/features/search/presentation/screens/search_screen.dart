@@ -131,7 +131,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     (p) => Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.s),
                       child: MementoCard(
-                        onTap: () => context.push('/projects'),
+                        onTap: () => context.push('/projects/${p.id}'),
                         padding: const EdgeInsets.all(AppSpacing.m),
                         child: Row(
                           children: [
@@ -158,7 +158,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     (t) => Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.s),
                       child: MementoCard(
-                        onTap: () => context.push('/tasks'),
+                        onTap: () => context.push('/tasks/${t.id}'),
                         padding: const EdgeInsets.all(AppSpacing.m),
                         child: Row(
                           children: [
@@ -195,7 +195,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     (n) => Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.s),
                       child: MementoCard(
-                        onTap: () => context.push('/notes'),
+                        onTap: () => context.push('/notes/${n.id}'),
                         padding: const EdgeInsets.all(AppSpacing.m),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -34,6 +34,8 @@ class DashboardScreen extends ConsumerWidget {
               _buildHeader(context, user?.displayName, theme),
               const SizedBox(height: AppSpacing.xl),
               _buildQuickCapture(context, theme),
+              const SizedBox(height: AppSpacing.l),
+              _buildProductivityModules(context, theme),
               const SizedBox(height: AppSpacing.xl),
               _buildSectionHeader(
                 context,
@@ -118,7 +120,7 @@ class DashboardScreen extends ConsumerWidget {
             icon: Icons.check_circle_outline,
             label: 'Task',
             color: theme.colorScheme.primary,
-            onTap: () => context.push('/tasks'),
+            onTap: () => context.push('/tasks/create'),
           ),
         ),
         const SizedBox(width: AppSpacing.m),
@@ -127,7 +129,7 @@ class DashboardScreen extends ConsumerWidget {
             icon: Icons.lightbulb_outline,
             label: 'Note',
             color: theme.colorScheme.secondary,
-            onTap: () => context.push('/notes'),
+            onTap: () => context.push('/notes/create'),
           ),
         ),
         const SizedBox(width: AppSpacing.m),
@@ -140,6 +142,38 @@ class DashboardScreen extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildProductivityModules(BuildContext context, ThemeData theme) {
+    final modules = [
+      {'label': 'Calendar', 'icon': Icons.calendar_month_outlined, 'route': '/calendar', 'color': Colors.blue},
+      {'label': 'Goals', 'icon': Icons.flag_outlined, 'route': '/goals', 'color': Colors.purple},
+      {'label': 'Journal', 'icon': Icons.book_outlined, 'route': '/journal', 'color': Colors.teal},
+      {'label': 'Documents', 'icon': Icons.attach_file_outlined, 'route': '/documents', 'color': Colors.orange},
+      {'label': 'Analytics', 'icon': Icons.insights_outlined, 'route': '/analytics', 'color': Colors.indigo},
+      {'label': 'Explore', 'icon': Icons.api_outlined, 'route': '/explore', 'color': Colors.green},
+    ];
+
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: modules.length,
+        separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.s),
+        itemBuilder: (context, index) {
+          final m = modules[index];
+          final color = m['color'] as Color;
+          return ActionChip(
+            avatar: Icon(m['icon'] as IconData, size: 16, color: color),
+            label: Text(m['label'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            backgroundColor: color.withValues(alpha: 0.1),
+            side: BorderSide(color: color.withValues(alpha: 0.3)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            onPressed: () => context.push(m['route'] as String),
+          );
+        },
+      ),
     );
   }
 
@@ -201,19 +235,27 @@ class DashboardScreen extends ConsumerWidget {
           itemBuilder: (context, index) {
             final task = pendingTasks[index];
             return MementoCard(
+              onTap: () => context.push('/tasks/${task.id}'),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.m,
-                vertical: AppSpacing.m,
+                horizontal: AppSpacing.s,
+                vertical: AppSpacing.xs,
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.radio_button_unchecked,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(
-                      alpha: 0.4,
+                  IconButton(
+                    icon: Icon(
+                      Icons.radio_button_unchecked,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(
+                        alpha: 0.4,
+                      ),
                     ),
+                    onPressed: () {
+                      ref.read(tasksProvider.notifier).updateTask(
+                        task.copyWith(status: 'completed'),
+                      );
+                    },
                   ),
-                  const SizedBox(width: AppSpacing.m),
+                  const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,6 +280,7 @@ class DashboardScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
                 ],
               ),
             );
@@ -275,6 +318,7 @@ class DashboardScreen extends ConsumerWidget {
             final project = projects[index];
             return MementoCard(
               withAccent: true,
+              onTap: () => context.push('/projects/${project.id}'),
               padding: const EdgeInsets.all(AppSpacing.m),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -348,6 +392,7 @@ class DashboardScreen extends ConsumerWidget {
           itemBuilder: (context, index) {
             final note = notes[index];
             return MementoCard(
+              onTap: () => context.push('/notes/${note.id}'),
               padding: const EdgeInsets.all(AppSpacing.m),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

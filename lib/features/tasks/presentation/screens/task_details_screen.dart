@@ -32,6 +32,35 @@ class TaskDetailsScreen extends ConsumerWidget {
                 icon: const Icon(Icons.edit),
                 onPressed: () => context.push('/tasks/$taskId/edit', extra: task),
               ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Delete Task'),
+                      content: const Text('Are you sure you want to delete this task?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    await ref.read(tasksProvider.notifier).deleteTask(taskId);
+                    if (context.mounted) {
+                      context.pop();
+                    }
+                  }
+                },
+              ),
             ],
           ),
           body: SingleChildScrollView(
@@ -98,7 +127,37 @@ class TaskDetailsScreen extends ConsumerWidget {
                   const Text('Description', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: AppSpacing.s),
                   Text(task.description!, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: AppSpacing.xl),
                 ],
+                const SizedBox(height: AppSpacing.l),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final newStatus = task.status == 'completed' ? 'pending' : 'completed';
+                      ref.read(tasksProvider.notifier).updateTask(
+                        task.copyWith(status: newStatus),
+                      );
+                    },
+                    icon: Icon(
+                      task.status == 'completed' ? Icons.replay : Icons.check_circle_outline,
+                      color: task.status == 'completed' ? theme.colorScheme.primary : Colors.green,
+                    ),
+                    label: Text(
+                      task.status == 'completed' ? 'Mark as Pending' : 'Mark as Completed',
+                      style: TextStyle(
+                        color: task.status == 'completed' ? theme.colorScheme.primary : Colors.green,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: BorderSide(
+                        color: task.status == 'completed' ? theme.colorScheme.primary : Colors.green,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

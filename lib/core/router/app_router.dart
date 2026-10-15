@@ -20,6 +20,12 @@ import 'package:memento/features/notes/presentation/screens/note_editor_screen.d
 import 'package:memento/features/notes/domain/entities/note.dart';
 import 'package:memento/features/search/presentation/screens/search_screen.dart';
 import 'package:memento/features/profile/presentation/screens/profile_screen.dart';
+import 'package:memento/features/goals/presentation/screens/goals_screen.dart';
+import 'package:memento/features/calendar/presentation/screens/calendar_screen.dart';
+import 'package:memento/features/documents/presentation/screens/documents_screen.dart';
+import 'package:memento/features/journal/presentation/screens/journal_screen.dart';
+import 'package:memento/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:memento/features/explore/presentation/screens/explore_screen.dart';
 
 import '../layout/responsive_shell.dart';
 
@@ -85,7 +91,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: 'create',
-                builder: (context, state) => const CreateEditTaskScreen(),
+                builder: (context, state) {
+                  final initialProjectId = state.extra as String?;
+                  return CreateEditTaskScreen(initialProjectId: initialProjectId);
+                },
               ),
               GoRoute(
                 path: ':id',
@@ -136,6 +145,30 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
+          ),
+          GoRoute(
+            path: '/goals',
+            builder: (context, state) => const GoalsScreen(),
+          ),
+          GoRoute(
+            path: '/calendar',
+            builder: (context, state) => const CalendarScreen(),
+          ),
+          GoRoute(
+            path: '/documents',
+            builder: (context, state) => const DocumentsScreen(),
+          ),
+          GoRoute(
+            path: '/journal',
+            builder: (context, state) => const JournalScreen(),
+          ),
+          GoRoute(
+            path: '/analytics',
+            builder: (context, state) => const AnalyticsScreen(),
+          ),
+          GoRoute(
+            path: '/explore',
+            builder: (context, state) => const ExploreScreen(),
           ),
         ],
       ),

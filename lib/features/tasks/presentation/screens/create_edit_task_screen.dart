@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memento/features/tasks/domain/entities/task.dart';
 import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
+import 'package:memento/features/projects/presentation/providers/project_provider.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:uuid/uuid.dart';
@@ -11,8 +12,9 @@ import 'package:intl/intl.dart';
 class CreateEditTaskScreen extends ConsumerStatefulWidget {
   final AppTask? task;
   final String? taskId;
+  final String? initialProjectId;
 
-  const CreateEditTaskScreen({super.key, this.task, this.taskId});
+  const CreateEditTaskScreen({super.key, this.task, this.taskId, this.initialProjectId});
 
   @override
   ConsumerState<CreateEditTaskScreen> createState() => _CreateEditTaskScreenState();
@@ -25,34 +27,41 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
   
   String _priority = 'Medium';
   DateTime? _dueDate;
+  String? _projectId;
 
   final List<String> _priorities = ['Low', 'Medium', 'High'];
 
   AppTask? _currentTask;
 
+  bool _isInitialized = false;
+
   @override
   void initState() {
     super.initState();
     _currentTask = widget.task;
+    _titleController = TextEditingController();
+    _descController = TextEditingController();
+    _projectId = widget.initialProjectId;
   }
   
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_currentTask == null && widget.taskId != null) {
-      final tasks = ref.read(tasksProvider).value;
-      if (tasks != null) {
-        _currentTask = tasks.where((t) => t.id == widget.taskId).firstOrNull;
+    if (!_isInitialized) {
+      if (_currentTask == null && widget.taskId != null) {
+        final tasks = ref.read(tasksProvider).value;
+        if (tasks != null) {
+          _currentTask = tasks.where((t) => t.id == widget.taskId).firstOrNull;
+        }
       }
-    }
-    if (_currentTask != null) {
-      _titleController = TextEditingController(text: _currentTask!.title);
-      _descController = TextEditingController(text: _currentTask!.description ?? '');
-      _priority = _currentTask!.priority ?? 'Medium';
-      _dueDate = _currentTask!.dueDate;
-    } else {
-      _titleController = TextEditingController(text: '');
-      _descController = TextEditingController(text: '');
+      if (_currentTask != null) {
+        _titleController.text = _currentTask!.title;
+        _descController.text = _currentTask!.description ?? '';
+        _priority = _currentTask!.priority ?? 'Medium';
+        _dueDate = _currentTask!.dueDate;
+        _projectId = _currentTask!.projectId;
+      }
+      _isInitialized = true;
     }
   }
 
@@ -87,6 +96,7 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
       // Create
       final newTask = AppTask(
         id: const Uuid().v4(),
+        projectId: _projectId,
         title: _titleController.text.trim(),
         description: _descController.text.trim(),
         status: 'pending',
@@ -100,6 +110,7 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
     } else {
       // Update
       final updatedTask = _currentTask!.copyWith(
+        projectId: _projectId,
         title: _titleController.text.trim(),
         description: _descController.text.trim(),
         priority: _priority,
@@ -115,6 +126,7 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
   @override
   Widget build(BuildContext context) {
     final isEditing = _currentTask != null;
+    final projectsState = ref.watch(projectsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -150,6 +162,34 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
                   hintText: 'Add some details...',
                 ),
                 maxLines: 4,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              const Text('Project'),
+              const SizedBox(height: AppSpacing.s),
+              DropdownButtonFormField<String?>(
+                initialValue: _projectId,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.m),
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('No project'),
+                  ),
+                  if (projectsState.hasValue)
+                    ...projectsState.value!.map(
+                      (project) => DropdownMenuItem<String?>(
+                        value: project.id,
+                        child: Text(project.name),
+                      ),
+                    ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _projectId = value;
+                  });
+                },
               ),
               const SizedBox(height: AppSpacing.xl),
               const Text('Priority'),

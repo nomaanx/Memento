@@ -28,6 +28,7 @@ class TasksNotifier extends AsyncNotifier<List<AppTask>> {
 
   @override
   FutureOr<List<AppTask>> build() async {
+    ref.watch(authStateProvider);
     if (_userId.isEmpty) return [];
     return _repository.getTasks(_userId);
   }

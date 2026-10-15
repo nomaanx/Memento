@@ -42,14 +42,13 @@ class WebStorageAdapter implements StorageAdapter {
   }) async {
     List<Map<String, dynamic>> data = _getTable(table);
 
-    // Very basic where filtering for simple cases like "userId = ?"
+    // Basic where filtering for simple cases like "userId = ?"
     if (where != null && whereArgs != null && whereArgs.isNotEmpty) {
-      if (where == 'userId = ?') {
+      if (where.contains('userId = ?')) {
         data = data.where((row) => row['userId'] == whereArgs.first).toList();
-      } else if (where == 'id = ?') {
+      } else if (where.contains('id = ?')) {
         data = data.where((row) => row['id'] == whereArgs.first).toList();
       }
-      // Add more as needed for simple web mock
     }
 
     return data;

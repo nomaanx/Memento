@@ -8,6 +8,8 @@ import 'package:memento/features/projects/domain/entities/project.dart';
 import 'package:memento/features/projects/domain/repositories/project_repository.dart';
 import 'package:memento/core/database/database_helper.dart';
 
+import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
+
 final projectLocalDataSourceProvider = Provider<ProjectLocalDataSource>((ref) {
   return ProjectLocalDataSourceImpl(DatabaseHelper.instance);
 });
@@ -28,6 +30,7 @@ class ProjectsNotifier extends AsyncNotifier<List<Project>> {
 
   @override
   FutureOr<List<Project>> build() async {
+    ref.watch(authStateProvider);
     if (_userId.isEmpty) return [];
     return _repository.getProjects(_userId);
   }
@@ -50,5 +53,7 @@ class ProjectsNotifier extends AsyncNotifier<List<Project>> {
   Future<void> deleteProject(String id) async {
     await _repository.deleteProject(id);
     await loadProjects();
+    // Invalidate/reload tasks so tasks whose projectId was set to null in DB reflect in memory immediately
+    await ref.read(tasksProvider.notifier).loadTasks();
   }
 }

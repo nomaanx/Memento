@@ -88,12 +88,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
   }) async {
     try {
-      debugPrint('AUTH: Login started');
       await _firebaseAuth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      debugPrint('AUTH: Login successful');
     } on FirebaseAuthException catch (e) {
       throw AuthenticationException(
         _mapFirebaseError(e.code, e.message),
@@ -113,33 +111,21 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String displayName,
   }) async {
     try {
-      debugPrint('AUTH: Registration started');
       final credential = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
       final user = credential.user;
       if (user != null) {
-        debugPrint('AUTH: Registration successful');
         await user.updateDisplayName(displayName);
 
         final currentUser = _firebaseAuth.currentUser;
-        if (currentUser == null) {
-          debugPrint('AUTH: Verification email failed: no current user');
-        } else {
-          debugPrint('AUTH: Verification email send started');
-          debugPrint('AUTH: Verification email target = ${currentUser.email}');
+        if (currentUser != null) {
           try {
             await currentUser.sendEmailVerification();
-            debugPrint('AUTH: Verification email send succeeded');
-          } on FirebaseAuthException catch (e) {
-            debugPrint('AUTH: Verification email send failed');
-            debugPrint('AUTH: Firebase error code = ${e.code}');
-            debugPrint('AUTH: Firebase error message = ${e.message}');
+          } on FirebaseAuthException {
             rethrow;
           } catch (e) {
-            debugPrint('AUTH: Verification email send failed');
-            debugPrint('AUTH: Error = $e');
             rethrow;
           }
         }
@@ -179,7 +165,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> signInWithGoogle() async {
     try {
-      debugPrint('AUTH: Google sign-in started');
       UserCredential userCredential;
 
       if (kIsWeb) {
@@ -195,7 +180,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final user = userCredential.user;
 
       if (user != null) {
-        debugPrint('AUTH: Google sign-in successful');
         final userDoc = await _firestore
             .collection('users')
             .doc(user.uid)
@@ -257,28 +241,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> sendEmailVerification() async {
     final user = _firebaseAuth.currentUser;
-    if (user == null) {
-      debugPrint('AUTH: Verification email failed: no current user');
-      return;
-    }
-
-    debugPrint('AUTH: Verification email send started');
-    debugPrint('AUTH: Verification email target = ${user.email}');
+    if (user == null) return;
 
     try {
       await user.sendEmailVerification();
-      debugPrint('AUTH: Verification email send succeeded');
     } on FirebaseAuthException catch (e) {
-      debugPrint('AUTH: Verification email send failed');
-      debugPrint('AUTH: Firebase error code = ${e.code}');
-      debugPrint('AUTH: Firebase error message = ${e.message}');
       throw AuthenticationException(
         _mapFirebaseError(e.code, e.message),
         code: e.code,
       );
     } catch (e) {
-      debugPrint('AUTH: Verification email send failed');
-      debugPrint('AUTH: Error = $e');
       throw AuthenticationException(
         'An unexpected error occurred during email verification.',
       );
@@ -287,11 +259,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> reloadUser() async {
-    debugPrint('AUTH: User reload started');
     await _firebaseAuth.currentUser?.reload();
-    debugPrint(
-      'AUTH: Email verified = ${_firebaseAuth.currentUser?.emailVerified}',
-    );
   }
 
   @override

@@ -9,6 +9,7 @@ import 'package:memento/core/widgets/memento_state_views.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
 
 class ProjectsScreen extends ConsumerWidget {
   const ProjectsScreen({super.key});
@@ -197,21 +198,44 @@ class _ProjectCard extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              if (project.progress > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(AppRadii.s),
-                  ),
-                  child: Text(
-                    '${(project.progress * 100).toInt()}%',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+              Builder(
+                builder: (context) {
+                  final tasksState = ref.watch(tasksProvider);
+                  final projectTasks = tasksState.value?.where((t) => t.projectId == project.id).toList() ?? [];
+                  final totalTasks = projectTasks.length;
+                  final completedTasks = projectTasks.where((t) => t.status == 'completed').length;
+                  final progress = totalTasks > 0 ? completedTasks / totalTasks : 0.0;
+
+                  return Row(
+                    children: [
+                      if (totalTasks > 0) ...[
+                        Text(
+                          '$completedTasks/$totalTasks',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.s),
+                      ],
+                      if (progress > 0 || totalTasks > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(AppRadii.s),
+                          ),
+                          child: Text(
+                            '${(progress * 100).toInt()}%',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ],
@@ -222,68 +246,46 @@ class _ProjectCard extends ConsumerWidget {
   void _showEditProjectDialog(BuildContext context, WidgetRef ref, Project project) {
     final nameController = TextEditingController(text: project.name);
     final descController = TextEditingController(text: project.description);
-    double progress = project.progress;
 
     showDialog(
       context: context,
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              title: const Text('Edit Workspace'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(labelText: 'Workspace Name'),
-                  ),
-                  const SizedBox(height: AppSpacing.m),
-                  TextField(
-                    controller: descController,
-                    decoration: const InputDecoration(labelText: 'Description (Optional)'),
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: AppSpacing.m),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Progress:'),
-                      Text('${(progress * 100).toInt()}%'),
-                    ],
-                  ),
-                  Slider(
-                    value: progress,
-                    onChanged: (value) {
-                      setState(() {
-                        progress = value;
-                      });
-                    },
-                  ),
-                ],
+        return AlertDialog(
+          title: const Text('Edit Workspace'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Workspace Name'),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (nameController.text.trim().isEmpty) return;
-                    final updatedProject = project.copyWith(
-                      name: nameController.text.trim(),
-                      description: descController.text.trim(),
-                      progress: progress,
-                      updatedAt: DateTime.now(),
-                    );
-                    ref.read(projectsProvider.notifier).updateProject(updatedProject);
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
-            );
-          },
+              const SizedBox(height: AppSpacing.m),
+              TextField(
+                controller: descController,
+                decoration: const InputDecoration(labelText: 'Description (Optional)'),
+                maxLines: 3,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (nameController.text.trim().isEmpty) return;
+                final updatedProject = project.copyWith(
+                  name: nameController.text.trim(),
+                  description: descController.text.trim(),
+                  updatedAt: DateTime.now(),
+                );
+                ref.read(projectsProvider.notifier).updateProject(updatedProject);
+                Navigator.pop(ctx);
+              },
+              child: const Text('Save'),
+            ),
+          ],
         );
       },
     );

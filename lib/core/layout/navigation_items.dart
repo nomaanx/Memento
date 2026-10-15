@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class NavigationItem {
   final String label;
@@ -37,7 +37,43 @@ const List<NavigationItem> appNavigationItems = [
     label: 'Knowledge',
     icon: Icons.lightbulb_outline,
     activeIcon: Icons.lightbulb_rounded,
-    route: '/notes', // Notes serve as knowledge base
+    route: '/notes',
+  ),
+  NavigationItem(
+    label: 'Calendar',
+    icon: Icons.calendar_month_outlined,
+    activeIcon: Icons.calendar_month_rounded,
+    route: '/calendar',
+  ),
+  NavigationItem(
+    label: 'Goals',
+    icon: Icons.flag_outlined,
+    activeIcon: Icons.flag_rounded,
+    route: '/goals',
+  ),
+  NavigationItem(
+    label: 'Journal',
+    icon: Icons.book_outlined,
+    activeIcon: Icons.book_rounded,
+    route: '/journal',
+  ),
+  NavigationItem(
+    label: 'Documents',
+    icon: Icons.attach_file_outlined,
+    activeIcon: Icons.attach_file_rounded,
+    route: '/documents',
+  ),
+  NavigationItem(
+    label: 'Analytics',
+    icon: Icons.insights_outlined,
+    activeIcon: Icons.insights_rounded,
+    route: '/analytics',
+  ),
+  NavigationItem(
+    label: 'Explore',
+    icon: Icons.api_outlined,
+    activeIcon: Icons.api_rounded,
+    route: '/explore',
   ),
   NavigationItem(
     label: 'Search',

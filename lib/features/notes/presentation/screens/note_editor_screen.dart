@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:memento/features/notes/domain/entities/note.dart';
 import 'package:memento/features/notes/presentation/providers/note_provider.dart';
+import 'package:memento/features/projects/presentation/providers/project_provider.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:uuid/uuid.dart';
@@ -21,33 +22,43 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _titleController;
   late TextEditingController _contentController;
+  late TextEditingController _categoryController;
+  late TextEditingController _tagsController;
   
   Note? _currentNote;
   bool _pinned = false;
+  String? _projectId;
+  bool _isInitialized = false;
 
   @override
   void initState() {
     super.initState();
     _currentNote = widget.note;
+    _titleController = TextEditingController();
+    _contentController = TextEditingController();
+    _categoryController = TextEditingController();
+    _tagsController = TextEditingController();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_currentNote == null && widget.noteId != null) {
-      final notes = ref.read(notesProvider).value;
-      if (notes != null) {
-        _currentNote = notes.where((n) => n.id == widget.noteId).firstOrNull;
+    if (!_isInitialized) {
+      if (_currentNote == null && widget.noteId != null) {
+        final notes = ref.read(notesProvider).value;
+        if (notes != null) {
+          _currentNote = notes.where((n) => n.id == widget.noteId).firstOrNull;
+        }
       }
-    }
-    if (_currentNote != null) {
-      _titleController = TextEditingController(text: _currentNote!.title);
-      _contentController = TextEditingController(text: _currentNote!.content);
-      _pinned = _currentNote!.pinned;
-    } else {
-      _titleController = TextEditingController(text: '');
-      _contentController = TextEditingController(text: '');
-      _pinned = false;
+      if (_currentNote != null) {
+        _titleController.text = _currentNote!.title;
+        _contentController.text = _currentNote!.content;
+        _categoryController.text = _currentNote!.category ?? '';
+        _tagsController.text = _currentNote!.tags ?? '';
+        _pinned = _currentNote!.pinned;
+        _projectId = _currentNote!.projectId;
+      }
+      _isInitialized = true;
     }
   }
 
@@ -55,6 +66,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void dispose() {
     _titleController.dispose();
     _contentController.dispose();
+    _categoryController.dispose();
+    _tagsController.dispose();
     super.dispose();
   }
 
@@ -64,12 +77,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final user = ref.read(authStateProvider.notifier).currentUser;
     if (user == null) return;
 
+    final category = _categoryController.text.trim().isEmpty ? null : _categoryController.text.trim();
+    final tags = _tagsController.text.trim().isEmpty ? null : _tagsController.text.trim();
+
     if (_currentNote == null) {
       // Create
       final newNote = Note(
         id: const Uuid().v4(),
+        projectId: _projectId,
         title: _titleController.text.trim(),
         content: _contentController.text.trim(),
+        category: category,
+        tags: tags,
         pinned: _pinned,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -79,8 +98,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     } else {
       // Update
       final updatedNote = _currentNote!.copyWith(
+        projectId: _projectId,
         title: _titleController.text.trim(),
         content: _contentController.text.trim(),
+        category: category,
+        tags: tags,
         pinned: _pinned,
         updatedAt: DateTime.now(),
       );
@@ -94,6 +116,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget build(BuildContext context) {
     final isEditing = _currentNote != null;
     final theme = Theme.of(context);
+    final projectsState = ref.watch(projectsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -102,6 +125,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           IconButton(
             icon: Icon(_pinned ? Icons.push_pin : Icons.push_pin_outlined),
             color: _pinned ? theme.colorScheme.primary : null,
+            tooltip: _pinned ? 'Unpin' : 'Pin',
             onPressed: () {
               setState(() {
                 _pinned = !_pinned;
@@ -120,7 +144,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.l, AppSpacing.l, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, 0),
               child: TextFormField(
                 controller: _titleController,
                 style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -129,6 +153,67 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   border: InputBorder.none,
                 ),
                 validator: (value) => value == null || value.trim().isEmpty ? 'Title is required' : null,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: _projectId,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
+                        border: InputBorder.none,
+                        prefixIcon: Icon(Icons.folder_outlined, size: 18),
+                        hintText: 'Workspace',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('No Workspace'),
+                        ),
+                        if (projectsState.hasValue)
+                          ...projectsState.value!.map(
+                            (p) => DropdownMenuItem<String?>(
+                              value: p.id,
+                              child: Text(p.name, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                      ],
+                      onChanged: (val) => setState(() => _projectId = val),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.m),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _categoryController,
+                      style: theme.textTheme.bodyMedium,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
+                        border: InputBorder.none,
+                        prefixIcon: Icon(Icons.category_outlined, size: 18),
+                        hintText: 'Category',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+              child: TextFormField(
+                controller: _tagsController,
+                style: theme.textTheme.bodyMedium,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
+                  border: InputBorder.none,
+                  prefixIcon: Icon(Icons.tag, size: 18),
+                  hintText: 'Tags (e.g. ideas, draft, flutter)',
+                ),
               ),
             ),
             const Divider(),

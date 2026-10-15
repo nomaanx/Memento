@@ -50,13 +50,43 @@ class NoteRepository {
     });
   }
 
+  Future<Note?> getNoteById(String id) async {
+    final db = await _dbHelper.database;
+    final maps = await db.query(
+      'notes',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (maps.isEmpty) return null;
+    final map = maps.first;
+    return Note(
+      id: map['id'] as String,
+      projectId: map['projectId'] as String?,
+      title: map['title'] as String,
+      content: map['content'] as String,
+      category: map['category'] as String?,
+      tags: map['tags'] as String?,
+      pinned: (map['pinned'] as int) == 1,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        map['createdAt'] as int,
+      ),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+        map['updatedAt'] as int,
+      ),
+      userId: map['userId'] as String,
+    );
+  }
+
   Future<void> updateNote(Note note) async {
     final db = await _dbHelper.database;
     await db.update(
       'notes',
       {
+        'projectId': note.projectId,
         'title': note.title,
         'content': note.content,
+        'category': note.category,
+        'tags': note.tags,
         'pinned': note.pinned ? 1 : 0,
         'updatedAt': DateTime.now().millisecondsSinceEpoch,
       },

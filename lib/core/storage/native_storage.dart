@@ -6,7 +6,7 @@ import 'storage_adapter.dart';
 
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
-  final int _version = 1;
+  final int _version = 3;
 
   @override
   Future<void> initialize() async {
@@ -19,11 +19,12 @@ class NativeStorageAdapter implements StorageAdapter {
       version: _version,
       onConfigure: (db) async => await db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
   Future<void> _onCreate(Database db, int version) async {
-    // Shared table creation logic (could be extracted if needed, but doing it here for simplicity)
+    // Shared table creation logic
     await db.execute('''
       CREATE TABLE projects (
         id TEXT PRIMARY KEY,
@@ -51,7 +52,7 @@ class NativeStorageAdapter implements StorageAdapter {
         createdAt INTEGER NOT NULL,
         updatedAt INTEGER NOT NULL,
         userId TEXT NOT NULL,
-        FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE CASCADE
+        FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE SET NULL
       )
     ''');
     await db.execute('''
@@ -80,6 +81,142 @@ class NativeStorageAdapter implements StorageAdapter {
         lastSyncedAt INTEGER NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE TABLE goals (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT,
+        targetValue REAL,
+        currentValue REAL,
+        unit TEXT,
+        startDate INTEGER,
+        deadline INTEGER,
+        status TEXT,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        userId TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE events (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT,
+        startTime INTEGER NOT NULL,
+        endTime INTEGER,
+        isAllDay INTEGER DEFAULT 0,
+        location TEXT,
+        taskId TEXT,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        userId TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE documents (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        path TEXT NOT NULL,
+        fileType TEXT,
+        fileSize INTEGER,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        userId TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE journal_entries (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        date INTEGER NOT NULL,
+        mood TEXT,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        userId TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Migrate tasks table from ON DELETE CASCADE to ON DELETE SET NULL
+      await db.execute('''
+        CREATE TABLE tasks_new (
+          id TEXT PRIMARY KEY,
+          projectId TEXT,
+          title TEXT NOT NULL,
+          description TEXT,
+          priority TEXT,
+          status TEXT,
+          dueDate INTEGER,
+          createdAt INTEGER NOT NULL,
+          updatedAt INTEGER NOT NULL,
+          userId TEXT NOT NULL,
+          FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE SET NULL
+        )
+      ''');
+      await db.execute('INSERT INTO tasks_new SELECT * FROM tasks');
+      await db.execute('DROP TABLE tasks');
+      await db.execute('ALTER TABLE tasks_new RENAME TO tasks');
+    }
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS goals (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          description TEXT,
+          targetValue REAL,
+          currentValue REAL,
+          unit TEXT,
+          startDate INTEGER,
+          deadline INTEGER,
+          status TEXT,
+          createdAt INTEGER NOT NULL,
+          updatedAt INTEGER NOT NULL,
+          userId TEXT NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS events (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          description TEXT,
+          startTime INTEGER NOT NULL,
+          endTime INTEGER,
+          isAllDay INTEGER DEFAULT 0,
+          location TEXT,
+          taskId TEXT,
+          createdAt INTEGER NOT NULL,
+          updatedAt INTEGER NOT NULL,
+          userId TEXT NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS documents (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          path TEXT NOT NULL,
+          fileType TEXT,
+          fileSize INTEGER,
+          createdAt INTEGER NOT NULL,
+          updatedAt INTEGER NOT NULL,
+          userId TEXT NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS journal_entries (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          date INTEGER NOT NULL,
+          mood TEXT,
+          createdAt INTEGER NOT NULL,
+          updatedAt INTEGER NOT NULL,
+          userId TEXT NOT NULL
+        )
+      ''');
+    }
   }
 
   @override
