@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:memento/core/errors/app_exceptions.dart';
 import 'package:memento/features/auth/presentation/providers/auth_provider.dart';
 import 'package:memento/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:memento/core/widgets/memento_card.dart';
@@ -26,6 +27,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _onResetPassword() async {
+    if (_isLoading) return;
+
     if (_formKey.currentState!.validate()) {
       setState(() {
         _isLoading = true;
@@ -34,21 +37,33 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         await ref
             .read(authRepositoryProvider)
             .sendPasswordResetEmail(_emailController.text.trim());
+        if (!mounted) return;
         setState(() {
           _success = true;
         });
       } catch (e) {
         if (!mounted) return;
-        final errorMessage = e.toString().contains('AuthenticationException')
-            ? e.toString().replaceFirst('AuthenticationException: ', '')
-            : e.toString();
+        final String errorMessage;
+        if (e is AppException) {
+          errorMessage = e.message;
+        } else {
+          errorMessage = e
+              .toString()
+              .replaceFirst('AuthenticationException: ', '')
+              .replaceFirst('Exception: ', '');
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send reset email. $errorMessage')),
+          SnackBar(
+            content: Text(errorMessage),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
         );
       } finally {
-        setState(() {
-          _isLoading = false;
-        });
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
       }
     }
   }

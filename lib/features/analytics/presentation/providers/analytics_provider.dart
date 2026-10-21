@@ -4,6 +4,7 @@ import 'package:memento/features/tasks/presentation/providers/task_provider.dart
 import 'package:memento/features/notes/presentation/providers/note_provider.dart';
 import 'package:memento/features/goals/presentation/providers/goal_provider.dart';
 import 'package:memento/features/analytics/domain/entities/analytics_data.dart';
+export 'package:memento/features/focus/presentation/providers/focus_intelligence_providers.dart';
 
 final analyticsProvider = Provider<AnalyticsData>((ref) {
   final projectsState = ref.watch(projectsProvider);

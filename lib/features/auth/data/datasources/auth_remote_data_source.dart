@@ -37,25 +37,31 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   AuthRemoteDataSourceImpl(this._firebaseAuth, this._firestore);
 
   String _mapFirebaseError(String code, String? defaultMessage) {
-    switch (code) {
+    final normalizedCode = code.toLowerCase().replaceAll('_', '-');
+    switch (normalizedCode) {
       case 'invalid-email':
         return 'Please enter a valid email address.';
       case 'user-not-found':
-      case 'user-disabled':
         return 'No account was found for this email.';
+      case 'user-disabled':
+        return 'This account has been disabled. Please contact support.';
       case 'wrong-password':
       case 'invalid-credential':
+      case 'invalid-login-credentials':
+      case 'error-invalid-credential':
         return 'Incorrect email or password.';
       case 'email-already-in-use':
         return 'An account already exists with this email.';
       case 'weak-password':
-        return 'Your password is too weak.';
+        return 'Your password is too weak. Please use at least 6 characters.';
       case 'too-many-requests':
-        return 'Too many attempts. Please wait and try again.';
+        return 'Too many attempts. Please wait a few moments and try again.';
       case 'network-request-failed':
         return 'Network connection failed. Please check your internet connection.';
       case 'operation-not-allowed':
-        return 'This sign-in method is not enabled.';
+        return 'Email/password sign-in is not enabled for this project.';
+      case 'channel-error':
+        return 'Please enter both email and password.';
       default:
         return defaultMessage ?? 'Authentication failed. Please try again.';
     }
@@ -87,19 +93,45 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String email,
     required String password,
   }) async {
+    final sanitizedEmail = email.trim();
+    debugPrint(
+      '[AUTH_DIAGNOSTIC] signInWithEmail starting: '
+      'emailLength=${sanitizedEmail.length}, '
+      'emailContainsAt=${sanitizedEmail.contains('@')}, '
+      'passwordLength=${password.length}, '
+      'currentUserBeforeCall=${_firebaseAuth.currentUser?.uid != null}',
+    );
+
     try {
-      await _firebaseAuth.signInWithEmailAndPassword(
-        email: email,
+      final credential = await _firebaseAuth.signInWithEmailAndPassword(
+        email: sanitizedEmail,
         password: password,
       );
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signInWithEmail succeeded: '
+        'uid=${credential.user?.uid}, '
+        'emailVerified=${credential.user?.emailVerified}, '
+        'providerDataCount=${credential.user?.providerData.length}',
+      );
     } on FirebaseAuthException catch (e) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signInWithEmail FirebaseAuthException: '
+        'code=${e.code}, '
+        'message=${e.message}',
+      );
       throw AuthenticationException(
         _mapFirebaseError(e.code, e.message),
         code: e.code,
       );
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signInWithEmail unexpected error: '
+        'type=${e.runtimeType}, '
+        'error=$e\n$stack',
+      );
       throw AuthenticationException(
         'An unexpected error occurred during sign in.',
+        details: e.toString(),
       );
     }
   }
@@ -110,31 +142,42 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     required String displayName,
   }) async {
+    final sanitizedEmail = email.trim();
+    final sanitizedName = displayName.trim();
+    debugPrint(
+      '[AUTH_DIAGNOSTIC] signUpWithEmail starting: '
+      'emailLength=${sanitizedEmail.length}, '
+      'passwordLength=${password.length}, '
+      'nameLength=${sanitizedName.length}',
+    );
+
     try {
       final credential = await _firebaseAuth.createUserWithEmailAndPassword(
-        email: email,
+        email: sanitizedEmail,
         password: password,
       );
       final user = credential.user;
       if (user != null) {
-        await user.updateDisplayName(displayName);
-
-        final currentUser = _firebaseAuth.currentUser;
-        if (currentUser != null) {
+        if (sanitizedName.isNotEmpty) {
           try {
-            await currentUser.sendEmailVerification();
-          } on FirebaseAuthException {
-            rethrow;
+            await user.updateDisplayName(sanitizedName);
           } catch (e) {
-            rethrow;
+            debugPrint('[AUTH_DIAGNOSTIC] updateDisplayName non-fatal error: $e');
           }
+        }
+
+        try {
+          await user.sendEmailVerification();
+          debugPrint('[AUTH_DIAGNOSTIC] Verification email sent to ${user.uid}');
+        } catch (e) {
+          debugPrint('[AUTH_DIAGNOSTIC] sendEmailVerification non-fatal error: $e');
         }
 
         try {
           final profile = UserProfile(
             uid: user.uid,
-            displayName: displayName,
-            email: email,
+            displayName: sanitizedName.isNotEmpty ? sanitizedName : null,
+            email: sanitizedEmail,
             photoUrl: null,
             authProvider: 'password',
             createdAt: DateTime.now(),
@@ -144,20 +187,30 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               .collection('users')
               .doc(user.uid)
               .set(UserProfileModel.toJson(profile));
+          debugPrint('[AUTH_DIAGNOSTIC] Firestore user profile saved for ${user.uid}');
         } catch (dbError) {
-          debugPrint('Failed to save user profile to Firestore: $dbError');
-          // We don't fail the authentication flow if the profile save fails,
-          // as the user is already created in Firebase Auth and verification email is sent.
+          debugPrint('[AUTH_DIAGNOSTIC] Failed to save user profile to Firestore (non-fatal): $dbError');
         }
       }
     } on FirebaseAuthException catch (e) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signUpWithEmail FirebaseAuthException: '
+        'code=${e.code}, '
+        'message=${e.message}',
+      );
       throw AuthenticationException(
         _mapFirebaseError(e.code, e.message),
         code: e.code,
       );
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signUpWithEmail unexpected error: '
+        'type=${e.runtimeType}, '
+        'error=$e\n$stack',
+      );
       throw AuthenticationException(
         'An unexpected error occurred during sign up.',
+        details: e.toString(),
       );
     }
   }

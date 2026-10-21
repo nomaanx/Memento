@@ -6,6 +6,7 @@ abstract class StorageAdapter {
     String? where,
     List<Object?>? whereArgs,
     String? orderBy,
+    int? limit,
   });
   Future<int> insert(String table, Map<String, Object?> values);
   Future<int> update(

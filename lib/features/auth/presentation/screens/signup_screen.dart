@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:memento/core/errors/app_exceptions.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:memento/core/widgets/memento_card.dart';
@@ -18,6 +19,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -29,7 +31,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   Future<void> _onSignUp() async {
+    if (_isSubmitting) return;
+
     if (_formKey.currentState!.validate()) {
+      setState(() {
+        _isSubmitting = true;
+      });
       try {
         await ref
             .read(authStateProvider.notifier)
@@ -40,34 +47,69 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             );
       } catch (e) {
         if (!mounted) return;
-        final message = e.toString().replaceFirst(
-          'AuthenticationException: ',
-          '',
+        final String message;
+        if (e is AppException) {
+          message = e.message;
+        } else {
+          message = e
+              .toString()
+              .replaceFirst('AuthenticationException: ', '')
+              .replaceFirst('Exception: ', '');
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
         );
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isSubmitting = false;
+          });
+        }
       }
     }
   }
 
   Future<void> _onGoogleSignIn() async {
+    if (_isSubmitting) return;
+
+    setState(() {
+      _isSubmitting = true;
+    });
     try {
       await ref.read(authStateProvider.notifier).signInWithGoogle();
     } catch (e) {
       if (!mounted) return;
-      final message = e.toString().replaceFirst(
-        'AuthenticationException: ',
-        '',
+      final String message;
+      if (e is AppException) {
+        message = e.message;
+      } else {
+        message = e
+            .toString()
+            .replaceFirst('AuthenticationException: ', '')
+            .replaceFirst('Exception: ', '');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
       );
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final isLoading = authState == AuthState.loading;
+    final isLoading = authState == AuthState.loading || _isSubmitting;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -181,8 +223,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       isLoading: isLoading,
                     ),
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           "Already have an account?",

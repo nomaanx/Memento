@@ -39,6 +39,7 @@ class WebStorageAdapter implements StorageAdapter {
     String? where,
     List<Object?>? whereArgs,
     String? orderBy,
+    int? limit,
   }) async {
     List<Map<String, dynamic>> data = _getTable(table);
 
@@ -48,7 +49,19 @@ class WebStorageAdapter implements StorageAdapter {
         data = data.where((row) => row['userId'] == whereArgs.first).toList();
       } else if (where.contains('id = ?')) {
         data = data.where((row) => row['id'] == whereArgs.first).toList();
+      } else if (where.contains('taskId = ?')) {
+        data = data.where((row) => row['taskId'] == whereArgs.first).toList();
+      } else if (where.contains('projectId = ?')) {
+        data = data.where((row) => row['projectId'] == whereArgs.first).toList();
       }
+    }
+
+    if (orderBy != null && orderBy.contains('DESC')) {
+      data = data.reversed.toList();
+    }
+
+    if (limit != null && data.length > limit) {
+      data = data.take(limit).toList();
     }
 
     return data;

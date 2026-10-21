@@ -6,6 +6,7 @@ import 'package:memento/features/projects/presentation/providers/project_provide
 import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
 import 'package:memento/features/tasks/presentation/screens/tasks_screen.dart';
 import 'package:memento/core/theme/app_spacing.dart';
+import 'package:memento/features/focus/presentation/providers/focus_providers.dart';
 
 class ProjectDetailsScreen extends ConsumerWidget {
   final String projectId;
@@ -127,6 +128,121 @@ class ProjectDetailsScreen extends ConsumerWidget {
                     _StatCard(title: 'Remaining', count: remainingTasks, theme: theme),
                     _StatCard(title: 'Overdue', count: overdueTasks, theme: theme, color: Colors.red),
                   ],
+                ),
+                const SizedBox(height: AppSpacing.l),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final focusStats = ref.watch(projectFocusStatsProvider(projectId));
+                    return Container(
+                      padding: const EdgeInsets.all(AppSpacing.m),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.timer_outlined, size: 18, color: theme.colorScheme.primary),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Text(
+                                    'Project Focus Intelligence',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () {
+                                  context.push('/focus?projectId=${project.id}');
+                                },
+                                icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                                label: const Text('Start Focus'),
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.m),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Focus Time',
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      focusStats.totalFocusSeconds > 0 ? focusStats.formattedTotalTime : '0m',
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Sessions',
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${focusStats.completedSessionsCount}/${focusStats.totalSessionsCount}',
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Focused Tasks',
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${focusStats.tasksWithFocusCount}',
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 

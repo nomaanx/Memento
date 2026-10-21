@@ -26,6 +26,7 @@ import 'package:memento/features/documents/presentation/screens/documents_screen
 import 'package:memento/features/journal/presentation/screens/journal_screen.dart';
 import 'package:memento/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:memento/features/explore/presentation/screens/explore_screen.dart';
+import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 
 import '../layout/responsive_shell.dart';
 
@@ -34,8 +35,41 @@ class RouterNotifier extends ChangeNotifier {
   RouterNotifier(this._ref) {
     _ref.listen<AuthState>(
       authStateProvider,
-      (previous, next) => notifyListeners(),
+      (previous, next) {
+        debugPrint('[AUTH_DIAGNOSTIC] RouterNotifier: authState changed from $previous to $next');
+        notifyListeners();
+      },
     );
+  }
+}
+
+String? authRedirectGuard({
+  required AuthState authState,
+  required String matchedLocation,
+}) {
+  final isAuthRoute = matchedLocation == '/login' ||
+      matchedLocation == '/register' ||
+      matchedLocation == '/forgot-password';
+
+  switch (authState) {
+    case AuthState.initial:
+    case AuthState.loading:
+      // Stay on current route or splash if we are initializing
+      if (matchedLocation == '/splash') return null;
+      return null;
+    case AuthState.unauthenticated:
+    case AuthState.error:
+      return isAuthRoute ? null : '/login';
+    case AuthState.emailVerificationRequired:
+      if (matchedLocation == '/email-verification') return null;
+      return '/email-verification';
+    case AuthState.authenticated:
+      if (isAuthRoute ||
+          matchedLocation == '/splash' ||
+          matchedLocation == '/email-verification') {
+        return '/home';
+      }
+      return null;
   }
 }
 
@@ -71,6 +105,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/home',
             builder: (context, state) => const DashboardScreen(),
+          ),
+          GoRoute(
+            path: '/focus',
+            builder: (context, state) {
+              final taskId = state.uri.queryParameters['taskId'];
+              final projectId = state.uri.queryParameters['projectId'];
+              return FocusStudioScreen(
+                initialTaskId: taskId,
+                initialProjectId: projectId,
+              );
+            },
           ),
           GoRoute(
             path: '/projects',
@@ -175,32 +220,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
     redirect: (context, state) {
       final authState = ref.read(authStateProvider);
-      final isAuthRoute =
-          state.matchedLocation == '/login' ||
-          state.matchedLocation == '/register' ||
-          state.matchedLocation == '/forgot-password';
-
-      switch (authState) {
-        case AuthState.initial:
-        case AuthState.loading:
-          // Stay on current route or splash if we are initializing
-          if (state.matchedLocation == '/splash') return null;
-          // If we are already doing something, don't interrupt. Usually loading state shouldn't redirect heavily unless it's initial load.
-          return null;
-        case AuthState.unauthenticated:
-        case AuthState.error:
-          return isAuthRoute ? null : '/login';
-        case AuthState.emailVerificationRequired:
-          if (state.matchedLocation == '/email-verification') return null;
-          return '/email-verification';
-        case AuthState.authenticated:
-          if (isAuthRoute ||
-              state.matchedLocation == '/splash' ||
-              state.matchedLocation == '/email-verification') {
-            return '/home';
-          }
-          return null;
-      }
+      debugPrint('[AUTH_DIAGNOSTIC] Router redirect: authState=$authState, matchedLocation=${state.matchedLocation}');
+      return authRedirectGuard(
+        authState: authState,
+        matchedLocation: state.matchedLocation,
+      );
     },
   );
 });

@@ -6,7 +6,7 @@ import 'storage_adapter.dart';
 
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
-  final int _version = 3;
+  final int _version = 4;
 
   @override
   Future<void> initialize() async {
@@ -136,6 +136,28 @@ class NativeStorageAdapter implements StorageAdapter {
         userId TEXT NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE TABLE focus_sessions (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        taskId TEXT,
+        projectId TEXT,
+        startTime INTEGER NOT NULL,
+        endTime INTEGER,
+        plannedDuration INTEGER NOT NULL,
+        actualDuration INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        interruptionCount INTEGER NOT NULL DEFAULT 0,
+        createdAt INTEGER NOT NULL,
+        completionReason TEXT,
+        FOREIGN KEY (taskId) REFERENCES tasks (id) ON DELETE SET NULL,
+        FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE SET NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_userId ON focus_sessions (userId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_startTime ON focus_sessions (startTime)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_taskId ON focus_sessions (taskId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -217,6 +239,30 @@ class NativeStorageAdapter implements StorageAdapter {
         )
       ''');
     }
+    if (oldVersion < 4) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS focus_sessions (
+          id TEXT PRIMARY KEY,
+          userId TEXT NOT NULL,
+          taskId TEXT,
+          projectId TEXT,
+          startTime INTEGER NOT NULL,
+          endTime INTEGER,
+          plannedDuration INTEGER NOT NULL,
+          actualDuration INTEGER NOT NULL,
+          status TEXT NOT NULL,
+          interruptionCount INTEGER NOT NULL DEFAULT 0,
+          createdAt INTEGER NOT NULL,
+          completionReason TEXT,
+          FOREIGN KEY (taskId) REFERENCES tasks (id) ON DELETE SET NULL,
+          FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE SET NULL
+        )
+      ''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_userId ON focus_sessions (userId)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_startTime ON focus_sessions (startTime)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_taskId ON focus_sessions (taskId)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
+    }
   }
 
   @override
@@ -230,12 +276,14 @@ class NativeStorageAdapter implements StorageAdapter {
     String? where,
     List<Object?>? whereArgs,
     String? orderBy,
+    int? limit,
   }) async {
     return await _db!.query(
       table,
       where: where,
       whereArgs: whereArgs,
       orderBy: orderBy,
+      limit: limit,
     );
   }
 

@@ -22,6 +22,12 @@ const List<NavigationItem> appNavigationItems = [
     route: '/home',
   ),
   NavigationItem(
+    label: 'Focus',
+    icon: Icons.timer_outlined,
+    activeIcon: Icons.timer_rounded,
+    route: '/focus',
+  ),
+  NavigationItem(
     label: 'Projects',
     icon: Icons.folder_outlined,
     activeIcon: Icons.folder_rounded,

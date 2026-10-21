@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:memento/features/auth/domain/repositories/auth_repository.dart';
 import 'package:memento/features/auth/presentation/providers/auth_provider.dart';
@@ -14,6 +16,7 @@ enum AuthState {
 
 class AuthNotifier extends Notifier<AuthState> {
   late final AuthRepository _repository;
+  StreamSubscription<AuthUser?>? _authSubscription;
 
   AuthUser? get currentUser => _repository.currentUser;
 
@@ -21,12 +24,20 @@ class AuthNotifier extends Notifier<AuthState> {
   AuthState build() {
     _repository = ref.watch(authRepositoryProvider);
     _init();
+    ref.onDispose(() {
+      _authSubscription?.cancel();
+    });
     return AuthState.initial;
   }
 
   void _init() {
-    _repository.authStateChanges.listen(
+    _authSubscription?.cancel();
+    _authSubscription = _repository.authStateChanges.listen(
       (user) {
+        debugPrint(
+          '[AUTH_DIAGNOSTIC] authStateChanges stream emitted: '
+          'uid=${user?.uid}, verified=${user?.emailVerified}, provider=${user?.authProvider}',
+        );
         if (user == null) {
           state = AuthState.unauthenticated;
         } else if (!user.emailVerified && user.authProvider == 'password') {
@@ -36,15 +47,32 @@ class AuthNotifier extends Notifier<AuthState> {
         }
       },
       onError: (error) {
+        debugPrint('[AUTH_DIAGNOSTIC] authStateChanges stream error: $error');
         state = AuthState.error;
       },
     );
+  }
+
+  void _updateStateFromCurrentUser() {
+    final user = _repository.currentUser;
+    debugPrint(
+      '[AUTH_DIAGNOSTIC] _updateStateFromCurrentUser: '
+      'uid=${user?.uid}, verified=${user?.emailVerified}, provider=${user?.authProvider}',
+    );
+    if (user == null) {
+      state = AuthState.unauthenticated;
+    } else if (!user.emailVerified && user.authProvider == 'password') {
+      state = AuthState.emailVerificationRequired;
+    } else {
+      state = AuthState.authenticated;
+    }
   }
 
   Future<void> signInWithEmail(String email, String password) async {
     try {
       state = AuthState.loading;
       await _repository.signInWithEmail(email: email, password: password);
+      _updateStateFromCurrentUser();
     } catch (e) {
       state = AuthState.error;
       rethrow;
@@ -63,6 +91,7 @@ class AuthNotifier extends Notifier<AuthState> {
         password: password,
         displayName: displayName,
       );
+      _updateStateFromCurrentUser();
     } catch (e) {
       state = AuthState.error;
       rethrow;
@@ -73,6 +102,7 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       state = AuthState.loading;
       await _repository.signInWithGoogle();
+      _updateStateFromCurrentUser();
     } catch (e) {
       state = AuthState.error;
       rethrow;
@@ -83,6 +113,7 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       state = AuthState.loading;
       await _repository.signOut();
+      state = AuthState.unauthenticated;
     } catch (e) {
       state = AuthState.error;
       rethrow;
@@ -104,16 +135,7 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       state = AuthState.loading;
       await _repository.reloadUser();
-      final user = _repository.currentUser;
-      if (user != null) {
-        if (!user.emailVerified && user.authProvider == 'password') {
-          state = AuthState.emailVerificationRequired;
-        } else {
-          state = AuthState.authenticated;
-        }
-      } else {
-        state = AuthState.unauthenticated;
-      }
+      _updateStateFromCurrentUser();
     } catch (e) {
       state = AuthState.error;
       rethrow;

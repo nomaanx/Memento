@@ -299,4 +299,178 @@ void main() {
 
     await db.close();
   });
+
+  test('Database migration from v3 to v4 creates focus_sessions table and preserves all existing data and handles ON DELETE SET NULL', () async {
+    final dbPath = join(await getDatabasesPath(), 'test_migration_v4.db');
+    if (File(dbPath).existsSync()) {
+      File(dbPath).deleteSync();
+    }
+
+    // Step 1: Create v3 database
+    var db = await openDatabase(
+      dbPath,
+      version: 3,
+      onConfigure: (db) async => await db.execute('PRAGMA foreign_keys = ON'),
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE projects (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT,
+            category TEXT,
+            priority TEXT,
+            startDate INTEGER,
+            deadline INTEGER,
+            progress REAL DEFAULT 0.0,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL,
+            userId TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE tasks (
+            id TEXT PRIMARY KEY,
+            projectId TEXT,
+            title TEXT NOT NULL,
+            description TEXT,
+            priority TEXT,
+            status TEXT,
+            dueDate INTEGER,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL,
+            userId TEXT NOT NULL,
+            FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE SET NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE goals (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT,
+            targetValue REAL,
+            currentValue REAL,
+            unit TEXT,
+            startDate INTEGER,
+            deadline INTEGER,
+            status TEXT,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL,
+            userId TEXT NOT NULL
+          )
+        ''');
+      },
+    );
+
+    // Insert dummy records in v3
+    await db.insert('projects', {
+      'id': 'p10',
+      'name': 'AI Dissertation',
+      'createdAt': 1000,
+      'updatedAt': 1000,
+      'userId': 'user1',
+    });
+    await db.insert('tasks', {
+      'id': 't10',
+      'projectId': 'p10',
+      'title': 'Train Model',
+      'createdAt': 1000,
+      'updatedAt': 1000,
+      'userId': 'user1',
+    });
+    await db.insert('goals', {
+      'id': 'g10',
+      'title': 'Publish Paper',
+      'targetValue': 1.0,
+      'currentValue': 0.5,
+      'createdAt': 1000,
+      'updatedAt': 1000,
+      'userId': 'user1',
+    });
+
+    await db.close();
+
+    // Step 2: Open with v4 to trigger migration
+    db = await openDatabase(
+      dbPath,
+      version: 4,
+      onConfigure: (db) async => await db.execute('PRAGMA foreign_keys = ON'),
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 4) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS focus_sessions (
+              id TEXT PRIMARY KEY,
+              userId TEXT NOT NULL,
+              taskId TEXT,
+              projectId TEXT,
+              startTime INTEGER NOT NULL,
+              endTime INTEGER,
+              plannedDuration INTEGER NOT NULL,
+              actualDuration INTEGER NOT NULL,
+              status TEXT NOT NULL,
+              interruptionCount INTEGER NOT NULL DEFAULT 0,
+              createdAt INTEGER NOT NULL,
+              completionReason TEXT,
+              FOREIGN KEY (taskId) REFERENCES tasks (id) ON DELETE SET NULL,
+              FOREIGN KEY (projectId) REFERENCES projects (id) ON DELETE SET NULL
+            )
+          ''');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_userId ON focus_sessions (userId)');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_startTime ON focus_sessions (startTime)');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_taskId ON focus_sessions (taskId)');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
+        }
+      },
+    );
+
+    // Verify existing data preserved
+    final projects = await db.query('projects');
+    expect(projects.length, 1);
+    expect(projects.first['name'], 'AI Dissertation');
+
+    final tasks = await db.query('tasks');
+    expect(tasks.length, 1);
+    expect(tasks.first['title'], 'Train Model');
+
+    final goals = await db.query('goals');
+    expect(goals.length, 1);
+    expect(goals.first['title'], 'Publish Paper');
+
+    // Insert a focus session linked to task and project
+    await db.insert('focus_sessions', {
+      'id': 's1',
+      'userId': 'user1',
+      'taskId': 't10',
+      'projectId': 'p10',
+      'startTime': 2000,
+      'endTime': 3500,
+      'plannedDuration': 1500,
+      'actualDuration': 1500,
+      'status': 'completed',
+      'interruptionCount': 0,
+      'createdAt': 2000,
+      'completionReason': 'completed',
+    });
+
+    final sessions = await db.query('focus_sessions');
+    expect(sessions.length, 1);
+    expect(sessions.first['taskId'], 't10');
+    expect(sessions.first['projectId'], 'p10');
+    expect(sessions.first['actualDuration'], 1500);
+
+    // Delete task and verify session is preserved with taskId = null
+    await db.delete('tasks', where: 'id = ?', whereArgs: ['t10']);
+    final sessionsAfterTaskDel = await db.query('focus_sessions');
+    expect(sessionsAfterTaskDel.length, 1, reason: 'Session must survive task deletion');
+    expect(sessionsAfterTaskDel.first['taskId'], isNull, reason: 'taskId must be set to null');
+    expect(sessionsAfterTaskDel.first['projectId'], 'p10', reason: 'projectId must still be intact');
+
+    // Delete project and verify session is preserved with projectId = null
+    await db.delete('projects', where: 'id = ?', whereArgs: ['p10']);
+    final sessionsAfterProjectDel = await db.query('focus_sessions');
+    expect(sessionsAfterProjectDel.length, 1, reason: 'Session must survive project deletion');
+    expect(sessionsAfterProjectDel.first['projectId'], isNull, reason: 'projectId must be set to null');
+    expect(sessionsAfterProjectDel.first['actualDuration'], 1500, reason: 'Focus history metrics must not be lost');
+
+    await db.close();
+  });
 }

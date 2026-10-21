@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:memento/features/auth/domain/entities/auth_user.dart';
 import 'package:memento/features/auth/domain/entities/user_profile.dart';
 import 'package:memento/features/auth/domain/repositories/auth_repository.dart';
@@ -83,8 +84,8 @@ class AuthRepositoryImpl implements AuthRepository {
         await _localDataSource.saveUserProfile(remoteProfile);
         return remoteProfile;
       }
-    } catch (_) {
-      // If network fails, try local
+    } catch (e) {
+      debugPrint('[AUTH_DIAGNOSTIC] getUserProfile remote fetch error: $e');
     }
     return _localDataSource.getUserProfile(uid);
   }
@@ -99,9 +100,50 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   Future<void> _syncProfile(String uid) async {
-    final profile = await _remoteDataSource.getUserProfile(uid);
-    if (profile != null) {
-      await _localDataSource.saveUserProfile(profile);
+    try {
+      final profile = await _remoteDataSource.getUserProfile(uid);
+      if (profile != null) {
+        await _localDataSource.saveUserProfile(profile);
+      } else {
+        final currentUser = _remoteDataSource.currentUser;
+        if (currentUser != null) {
+          final localProfile = await _localDataSource.getUserProfile(uid);
+          if (localProfile == null) {
+            final fallback = UserProfile(
+              uid: uid,
+              displayName: currentUser.displayName,
+              email: currentUser.email,
+              photoUrl: currentUser.photoUrl,
+              authProvider: currentUser.authProvider,
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+            );
+            await _localDataSource.saveUserProfile(fallback);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[AUTH_DIAGNOSTIC] _syncProfile non-fatal error: $e');
+      try {
+        final currentUser = _remoteDataSource.currentUser;
+        if (currentUser != null) {
+          final localProfile = await _localDataSource.getUserProfile(uid);
+          if (localProfile == null) {
+            final fallback = UserProfile(
+              uid: uid,
+              displayName: currentUser.displayName,
+              email: currentUser.email,
+              photoUrl: currentUser.photoUrl,
+              authProvider: currentUser.authProvider,
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+            );
+            await _localDataSource.saveUserProfile(fallback);
+          }
+        }
+      } catch (fallbackError) {
+        debugPrint('[AUTH_DIAGNOSTIC] _syncProfile local fallback error: $fallbackError');
+      }
     }
   }
 }

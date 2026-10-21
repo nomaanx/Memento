@@ -19,6 +19,7 @@ class MockStorageAdapter implements StorageAdapter {
     String? where,
     List<Object?>? whereArgs,
     String? orderBy,
+    int? limit,
   }) async {
     final list = tables[table] ?? [];
     if (where == 'id = ?' && whereArgs != null && whereArgs.isNotEmpty) {

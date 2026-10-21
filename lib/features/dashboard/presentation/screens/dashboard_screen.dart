@@ -12,6 +12,11 @@ import 'package:memento/features/notes/domain/entities/note.dart';
 import 'package:memento/core/widgets/memento_card.dart';
 import 'package:memento/core/widgets/memento_state_views.dart';
 import 'package:memento/core/theme/app_spacing.dart';
+import 'package:memento/features/focus/domain/entities/daily_plan.dart';
+import 'package:memento/features/focus/domain/entities/productivity_insight.dart';
+import 'package:memento/features/analytics/domain/entities/focus_analytics_data.dart';
+import 'package:memento/features/focus/presentation/providers/focus_intelligence_providers.dart';
+import 'package:memento/features/focus/presentation/providers/focus_providers.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -22,6 +27,10 @@ class DashboardScreen extends ConsumerWidget {
     final projectsState = ref.watch(projectsProvider);
     final tasksState = ref.watch(tasksProvider);
     final notesState = ref.watch(notesProvider);
+    final timerState = ref.watch(focusTimerProvider);
+    final focusAnalytics = ref.watch(focusAnalyticsProvider);
+    final insights = ref.watch(productivityInsightsProvider);
+    final dailyPlan = ref.watch(dailyPlanProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -33,10 +42,41 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               _buildHeader(context, user?.displayName, theme),
               const SizedBox(height: AppSpacing.xl),
+
+              // Active Session Banner if running or paused
+              if (timerState.isRunning || timerState.isPaused) ...[
+                _buildActiveSessionBanner(context, timerState, theme),
+                const SizedBox(height: AppSpacing.l),
+              ],
+
               _buildQuickCapture(context, theme),
               const SizedBox(height: AppSpacing.l),
               _buildProductivityModules(context, theme),
               const SizedBox(height: AppSpacing.xl),
+
+              // Focus Intelligence Summary
+              _buildFocusSummary(context, focusAnalytics, theme),
+              const SizedBox(height: AppSpacing.xl),
+
+              // Top Insight Teaser Card
+              if (insights.isNotEmpty) ...[
+                _buildTopInsightCard(context, insights.first, theme),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+
+              // Smart Daily Plan Section
+              if (dailyPlan.recommendedTasks.isNotEmpty) ...[
+                _buildSectionHeader(
+                  context,
+                  'Smart Daily Plan',
+                  () => context.push('/focus'),
+                  actionLabel: 'Focus Studio',
+                ),
+                const SizedBox(height: AppSpacing.m),
+                _buildDailyPlanSection(context, dailyPlan, theme),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+
               _buildSectionHeader(
                 context,
                 'Priority Focus',
@@ -45,6 +85,7 @@ class DashboardScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.m),
               _buildTasksSection(tasksState, context, ref),
               const SizedBox(height: AppSpacing.xl),
+
               _buildSectionHeader(
                 context,
                 'Active Projects',
@@ -53,6 +94,7 @@ class DashboardScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.m),
               _buildProjectsSection(projectsState, context, ref),
               const SizedBox(height: AppSpacing.xl),
+
               _buildSectionHeader(
                 context,
                 'Recent Knowledge',
@@ -112,6 +154,70 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildActiveSessionBanner(
+    BuildContext context,
+    FocusTimerState timerState,
+    ThemeData theme,
+  ) {
+    final isPaused = timerState.isPaused;
+    final bannerColor = isPaused ? Colors.amber.shade800 : theme.colorScheme.primary;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+      decoration: BoxDecoration(
+        color: bannerColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: bannerColor.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: bannerColor,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isPaused ? Icons.pause_rounded : Icons.timer_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isPaused ? 'Focus Session Paused' : 'Focus Session In Progress',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: bannerColor,
+                  ),
+                ),
+                Text(
+                  '${timerState.formattedRemainingTime} remaining (Elapsed: ${timerState.formattedElapsedTime})',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          FilledButton.tonal(
+            onPressed: () => context.push('/focus'),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: const Text('Open Studio'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQuickCapture(BuildContext context, ThemeData theme) {
     return Row(
       children: [
@@ -123,7 +229,16 @@ class DashboardScreen extends ConsumerWidget {
             onTap: () => context.push('/tasks/create'),
           ),
         ),
-        const SizedBox(width: AppSpacing.m),
+        const SizedBox(width: AppSpacing.s),
+        Expanded(
+          child: _QuickCaptureButton(
+            icon: Icons.timer_outlined,
+            label: 'Focus',
+            color: Colors.deepOrange,
+            onTap: () => context.push('/focus'),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.s),
         Expanded(
           child: _QuickCaptureButton(
             icon: Icons.lightbulb_outline,
@@ -132,12 +247,12 @@ class DashboardScreen extends ConsumerWidget {
             onTap: () => context.push('/notes/create'),
           ),
         ),
-        const SizedBox(width: AppSpacing.m),
+        const SizedBox(width: AppSpacing.s),
         Expanded(
           child: _QuickCaptureButton(
             icon: Icons.folder_outlined,
             label: 'Project',
-            color: const Color(0xFFF59E0B), // Warning color as tertiary
+            color: const Color(0xFFF59E0B),
             onTap: () => context.push('/projects'),
           ),
         ),
@@ -147,11 +262,12 @@ class DashboardScreen extends ConsumerWidget {
 
   Widget _buildProductivityModules(BuildContext context, ThemeData theme) {
     final modules = [
+      {'label': 'Focus Studio', 'icon': Icons.timer_outlined, 'route': '/focus', 'color': Colors.deepOrange},
+      {'label': 'Analytics', 'icon': Icons.insights_outlined, 'route': '/analytics', 'color': Colors.indigo},
       {'label': 'Calendar', 'icon': Icons.calendar_month_outlined, 'route': '/calendar', 'color': Colors.blue},
       {'label': 'Goals', 'icon': Icons.flag_outlined, 'route': '/goals', 'color': Colors.purple},
       {'label': 'Journal', 'icon': Icons.book_outlined, 'route': '/journal', 'color': Colors.teal},
       {'label': 'Documents', 'icon': Icons.attach_file_outlined, 'route': '/documents', 'color': Colors.orange},
-      {'label': 'Analytics', 'icon': Icons.insights_outlined, 'route': '/analytics', 'color': Colors.indigo},
       {'label': 'Explore', 'icon': Icons.api_outlined, 'route': '/explore', 'color': Colors.green},
     ];
 
@@ -177,11 +293,266 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildFocusSummary(
+    BuildContext context,
+    FocusAnalyticsData focusAnalytics,
+    ThemeData theme,
+  ) {
+    return MementoCard(
+      padding: const EdgeInsets.all(AppSpacing.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.bolt_rounded, size: 18, color: theme.colorScheme.primary),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    'Focus Intelligence',
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              InkWell(
+                onTap: () => context.push('/analytics'),
+                child: Text(
+                  'Analytics →',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.m),
+          Row(
+            children: [
+              Expanded(
+                child: _buildMiniStat(
+                  'Today',
+                  focusAnalytics.formattedTodayTime,
+                  Icons.schedule_rounded,
+                  theme.colorScheme.primary,
+                  theme,
+                ),
+              ),
+              Expanded(
+                child: _buildMiniStat(
+                  'This Week',
+                  focusAnalytics.formattedWeekTime,
+                  Icons.date_range_rounded,
+                  Colors.teal,
+                  theme,
+                ),
+              ),
+              Expanded(
+                child: _buildMiniStat(
+                  'Streak',
+                  '${focusAnalytics.currentStreakDays}d',
+                  Icons.local_fire_department_rounded,
+                  Colors.orange.shade800,
+                  theme,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiniStat(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+    ThemeData theme,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopInsightCard(
+    BuildContext context,
+    ProductivityInsight insight,
+    ThemeData theme,
+  ) {
+    return MementoCard(
+      padding: const EdgeInsets.all(AppSpacing.m),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.lightbulb_outline, size: 18, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(width: AppSpacing.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        insight.title,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => context.push('/analytics'),
+                      child: Text(
+                        'Insights',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  insight.explanation,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyPlanSection(
+    BuildContext context,
+    DailyPlan dailyPlan,
+    ThemeData theme,
+  ) {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: dailyPlan.recommendedTasks.length > 3 ? 3 : dailyPlan.recommendedTasks.length,
+      separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.s),
+      itemBuilder: (context, index) {
+        final item = dailyPlan.recommendedTasks[index];
+        final task = item.task;
+
+        return MementoCard(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (item.isOverdue)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'OVERDUE',
+                              style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          )
+                        else if (item.isDueToday)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'DUE TODAY',
+                              style: TextStyle(color: theme.colorScheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        Expanded(
+                          child: Text(
+                            task.title,
+                            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.primaryReason,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.timer_outlined, size: 20),
+                tooltip: 'Focus on this task',
+                onPressed: () {
+                  context.push('/focus?taskId=${task.id}');
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildSectionHeader(
     BuildContext context,
     String title,
-    VoidCallback onSeeAll,
-  ) {
+    VoidCallback onSeeAll, {
+    String actionLabel = 'See All',
+  }) {
     final theme = Theme.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -196,7 +567,7 @@ class DashboardScreen extends ConsumerWidget {
         InkWell(
           onTap: onSeeAll,
           child: Text(
-            'See All',
+            actionLabel,
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,

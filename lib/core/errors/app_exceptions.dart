@@ -1,4 +1,4 @@
-﻿abstract class AppException implements Exception {
+abstract class AppException implements Exception {
   final String message;
   final String? code;
   final dynamic details;
@@ -6,8 +6,7 @@
   AppException(this.message, {this.code, this.details});
 
   @override
-  String toString() =>
-      'AppException(message: $message, code: $code, details: $details)';
+  String toString() => message;
 }
 
 class NetworkException extends AppException {
