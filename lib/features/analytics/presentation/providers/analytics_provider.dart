@@ -28,13 +28,20 @@ final analyticsProvider = Provider<AnalyticsData>((ref) {
   final todayStart = DateTime(now.year, now.month, now.day);
 
   final Map<String, int> priorityMap = {'high': 0, 'medium': 0, 'low': 0};
-  final Map<String, int> statusMap = {'completed': 0, 'pending': 0};
+  final Map<String, int> statusMap = {'completed': 0, 'pending': 0, 'cancelled': 0};
+
+  int cancelledTasks = 0;
 
   for (final t in tasks) {
     final isDone = t.status == 'completed';
+    final isCancelled = t.status == 'cancelled';
+
     if (isDone) {
       completedTasks++;
       statusMap['completed'] = (statusMap['completed'] ?? 0) + 1;
+    } else if (isCancelled) {
+      cancelledTasks++;
+      statusMap['cancelled'] = (statusMap['cancelled'] ?? 0) + 1;
     } else {
       statusMap['pending'] = (statusMap['pending'] ?? 0) + 1;
       if (t.dueDate != null) {
@@ -49,8 +56,9 @@ final analyticsProvider = Provider<AnalyticsData>((ref) {
     priorityMap[p] = (priorityMap[p] ?? 0) + 1;
   }
 
-  final remainingTasks = totalTasks - completedTasks;
-  final taskCompletionRate = totalTasks > 0 ? (completedTasks / totalTasks) : 0.0;
+  final remainingTasks = totalTasks - completedTasks - cancelledTasks;
+  final countableTasks = totalTasks - cancelledTasks;
+  final taskCompletionRate = countableTasks > 0 ? (completedTasks / countableTasks) : 0.0;
 
   double totalProgress = 0.0;
   for (final p in projects) {

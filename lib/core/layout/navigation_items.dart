@@ -76,9 +76,15 @@ const List<NavigationItem> appNavigationItems = [
     route: '/analytics',
   ),
   NavigationItem(
+    label: 'AI Agent',
+    icon: Icons.auto_awesome_outlined,
+    activeIcon: Icons.auto_awesome,
+    route: '/intelligence',
+  ),
+  NavigationItem(
     label: 'Explore',
-    icon: Icons.api_outlined,
-    activeIcon: Icons.api_rounded,
+    icon: Icons.explore_outlined,
+    activeIcon: Icons.explore_rounded,
     route: '/explore',
   ),
   NavigationItem(

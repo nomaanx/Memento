@@ -1,4 +1,4 @@
-﻿import 'package:memento/features/tasks/domain/entities/task.dart';
+import 'package:memento/features/tasks/domain/entities/task.dart';
 import 'package:memento/features/tasks/domain/repositories/task_repository.dart';
 import 'package:memento/features/tasks/data/datasources/task_local_data_source.dart';
 
@@ -29,6 +29,14 @@ class TaskRepositoryImpl implements TaskRepository {
 
   @override
   Future<void> updateTask(AppTask task) async {
+    final existing = await _localDataSource.getTaskById(task.id);
+    if (existing != null &&
+        existing.status == 'completed' &&
+        task.status != 'completed') {
+      throw StateError(
+        'Completed tasks are permanent and cannot be reopened or changed back to pending.',
+      );
+    }
     return _localDataSource.updateTask(task);
   }
 

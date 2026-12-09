@@ -11,15 +11,17 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.lightBackground,
+      extensions: const [MementoSemanticColors.light],
       colorScheme: const ColorScheme.light(
         primary: AppColors.lightAccent,
         onPrimary: Colors.white,
-        secondary: AppColors.lightCyan,
+        secondary: AppColors.lightSecondaryAccent,
         onSecondary: Colors.white,
-        error: AppColors.lightError,
+        error: AppColors.urgent,
         onError: Colors.white,
         surface: AppColors.lightSurface,
         onSurface: AppColors.lightPrimaryText,
+        outlineVariant: AppColors.lightBorder,
       ),
       textTheme: AppTypography.getTextTheme(
         AppColors.lightPrimaryText,
@@ -27,11 +29,19 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: AppColors.lightSurface,
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.05),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.m),
+          side: const BorderSide(
+            color: AppColors.ledgerBorder,
+            width: 1,
+          ),
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.ledgerBorder,
+        thickness: 1,
+        space: 1,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.lightBackground,
@@ -65,15 +75,17 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.darkBackground,
+      extensions: const [MementoSemanticColors.dark],
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primaryAccent,
         onPrimary: Colors.white,
-        secondary: AppColors.cyanAccent,
-        onSecondary: Colors.black,
-        error: AppColors.error,
+        secondary: AppColors.secondaryAccent,
+        onSecondary: AppColors.darkBackground,
+        error: AppColors.urgent,
         onError: Colors.white,
         surface: AppColors.darkSurface,
         onSurface: AppColors.darkPrimaryText,
+        outlineVariant: AppColors.darkBorder,
       ),
       textTheme: AppTypography.getTextTheme(
         AppColors.darkPrimaryText,
@@ -81,15 +93,19 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: AppColors.darkCard,
-        elevation: 4,
-        shadowColor: Colors.black.withValues(alpha: 0.2),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.m),
           side: const BorderSide(
-            color: AppColors.darkElevatedSurface,
+            color: AppColors.darkBorder,
             width: 1,
           ),
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.darkBorder,
+        thickness: 1,
+        space: 1,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkBackground,

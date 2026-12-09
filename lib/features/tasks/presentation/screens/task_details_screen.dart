@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:memento/features/focus/presentation/providers/focus_providers.dart';
+import 'package:memento/features/tasks/presentation/widgets/complete_task_dialog.dart';
 import 'package:intl/intl.dart';
 
 class TaskDetailsScreen extends ConsumerWidget {
@@ -234,35 +235,36 @@ class TaskDetailsScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const SizedBox(height: AppSpacing.l),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final newStatus = task.status == 'completed' ? 'pending' : 'completed';
-                      ref.read(tasksProvider.notifier).updateTask(
-                        task.copyWith(status: newStatus),
-                      );
-                    },
-                    icon: Icon(
-                      task.status == 'completed' ? Icons.replay : Icons.check_circle_outline,
-                      color: task.status == 'completed' ? theme.colorScheme.primary : Colors.green,
-                    ),
-                    label: Text(
-                      task.status == 'completed' ? 'Mark as Pending' : 'Mark as Completed',
-                      style: TextStyle(
-                        color: task.status == 'completed' ? theme.colorScheme.primary : Colors.green,
-                        fontWeight: FontWeight.bold,
+                if (task.status != 'completed') ...[
+                  const SizedBox(height: AppSpacing.l),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        showCompleteTaskConfirmationDialog(
+                          context: context,
+                          ref: ref,
+                          task: task,
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.check_circle_outline,
+                        color: Colors.green,
                       ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(
-                        color: task.status == 'completed' ? theme.colorScheme.primary : Colors.green,
+                      label: const Text(
+                        'Mark as Completed',
+                        style: TextStyle(
+                          color: Colors.green,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(color: Colors.green),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

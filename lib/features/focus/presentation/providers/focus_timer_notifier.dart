@@ -7,7 +7,7 @@ import 'package:memento/features/focus/domain/entities/focus_session.dart';
 import 'package:memento/features/focus/domain/repositories/focus_session_repository.dart';
 import 'package:memento/features/focus/data/datasources/focus_session_local_data_source.dart';
 import 'package:memento/features/focus/data/repositories/focus_session_repository_impl.dart';
-import 'package:memento/features/focus/presentation/providers/focus_timer_state.dart';
+import 'package:memento/features/focus/presentation/providers/focus_providers.dart';
 
 class FocusTimerNotifier extends Notifier<FocusTimerState> {
   final FocusSessionRepository? _injectedRepository;
@@ -318,6 +318,7 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
   void _notifyHistoryChanged() {
     try {
       ref.invalidate(focusSessionHistoryProvider);
+      ref.invalidate(allFocusSessionsProvider);
     } catch (_) {}
   }
 }

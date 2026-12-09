@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
@@ -13,6 +15,13 @@ class NativeStorageAdapter implements StorageAdapter {
     if (_db != null) return;
     final docsDir = await getApplicationDocumentsDirectory();
     final path = join(docsDir.path, 'memento.db');
+    final dbFile = File(path);
+    final existedBeforeOpen = await dbFile.exists();
+    final sizeBeforeOpen = existedBeforeOpen ? await dbFile.length() : 0;
+    debugPrint(
+      '[DB_DIAGNOSTIC] Opening SQLite database: path=$path, '
+      'existed=$existedBeforeOpen, sizeBytes=$sizeBeforeOpen',
+    );
 
     _db = await openDatabase(
       path,
@@ -21,6 +30,21 @@ class NativeStorageAdapter implements StorageAdapter {
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
+
+    try {
+      final tables = await _db!.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+      );
+      final counts = <String, int>{};
+      for (final row in tables) {
+        final name = row['name'] as String;
+        final res = await _db!.rawQuery('SELECT COUNT(*) AS cnt FROM $name');
+        counts[name] = (res.first['cnt'] as int?) ?? 0;
+      }
+      debugPrint('[DB_DIAGNOSTIC] Database opened. Table counts: $counts');
+    } catch (e) {
+      debugPrint('[DB_DIAGNOSTIC] Failed to read table counts: $e');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {

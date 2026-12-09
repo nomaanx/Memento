@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../providers/auth_state_provider.dart';
+import '../providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -50,6 +51,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           _minimumDelayPassed = true;
         });
         _checkAndProceed();
+      }
+    });
+
+    // Bounded safety fallback: if authState remains initial/loading after 5s,
+    // evaluate current user synchronously to prevent an infinite splash screen.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (mounted) {
+        final authState = ref.read(authStateProvider);
+        if (authState == AuthState.initial || authState == AuthState.loading) {
+          final currentUser = ref.read(authRepositoryProvider).currentUser;
+          debugPrint('[SPLASH] Fallback timeout reached. currentUser=${currentUser?.uid}');
+          if (currentUser != null) {
+            context.go('/home');
+          } else {
+            context.go('/login');
+          }
+        }
       }
     });
   }

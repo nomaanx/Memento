@@ -8,6 +8,11 @@ import 'package:memento/core/widgets/memento_card.dart';
 import 'package:memento/features/analytics/domain/entities/analytics_data.dart';
 import 'package:memento/features/analytics/domain/entities/focus_analytics_data.dart';
 import 'package:memento/features/focus/domain/entities/productivity_insight.dart';
+import 'package:memento/features/focus/presentation/providers/focus_providers.dart';
+import 'package:memento/features/projects/presentation/providers/project_provider.dart';
+import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
+import 'package:memento/features/goals/presentation/providers/goal_provider.dart';
+import 'package:memento/features/notes/presentation/providers/note_provider.dart';
 import '../providers/analytics_provider.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
@@ -32,18 +37,43 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         title: const Text('Productivity Analytics'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh Analytics',
+            onPressed: () {
+              ref.invalidate(allFocusSessionsProvider);
+              ref.invalidate(tasksProvider);
+              ref.invalidate(projectsProvider);
+              ref.invalidate(goalsProvider);
+              ref.invalidate(notesProvider);
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.timer_outlined),
             tooltip: 'Open Focus Studio',
             onPressed: () => context.push('/focus'),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.l),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Focus Intelligence Section
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(allFocusSessionsProvider);
+          ref.invalidate(tasksProvider);
+          ref.invalidate(projectsProvider);
+          ref.invalidate(goalsProvider);
+          ref.invalidate(notesProvider);
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (analytics.totalTasks == 0 &&
+                  analytics.totalProjects == 0 &&
+                  focusAnalytics.completedSessionsCount == 0) ...[
+                _buildFirstUseState(context, theme),
+              ] else ...[
+                // Focus Intelligence Section
             _buildSectionTitle('FOCUS INTELLIGENCE OVERVIEW', theme),
             const SizedBox(height: AppSpacing.s),
             _buildFocusMetricsGrid(focusAnalytics, theme),
@@ -93,6 +123,72 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
             _buildProjectHealthCard(analytics, theme),
             const SizedBox(height: AppSpacing.xxl),
+          ],
+        ],
+      ),
+    ),
+  ),
+);
+}
+
+  Widget _buildFirstUseState(BuildContext context, ThemeData theme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.insights_rounded,
+                size: 56,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.l),
+            Text(
+              'No Productivity Data Yet',
+              style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.s),
+            Text(
+              'Memento calculates authoritative completion rates, daily focus trends, overdue task carryover, and workspace velocity directly from your SQLite database records.\n\nTo populate your analytics dashboard, start by tracking a focus session, creating a project, or adding tasks to your backlog.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Wrap(
+              spacing: AppSpacing.m,
+              runSpacing: AppSpacing.m,
+              alignment: WrapAlignment.center,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () => context.push('/focus'),
+                  icon: const Icon(Icons.timer_outlined),
+                  label: const Text('Start Focus Session'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/tasks'),
+                  icon: const Icon(Icons.add_task_rounded),
+                  label: const Text('Create a Task'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/projects'),
+                  icon: const Icon(Icons.create_new_folder_outlined),
+                  label: const Text('Create a Project'),
+                ),
+              ],
+            ),
           ],
         ),
       ),

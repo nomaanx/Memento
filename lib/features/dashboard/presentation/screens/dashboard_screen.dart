@@ -262,13 +262,14 @@ class DashboardScreen extends ConsumerWidget {
 
   Widget _buildProductivityModules(BuildContext context, ThemeData theme) {
     final modules = [
+      {'label': 'AI Agent', 'icon': Icons.auto_awesome, 'route': '/intelligence', 'color': Colors.amber.shade800},
       {'label': 'Focus Studio', 'icon': Icons.timer_outlined, 'route': '/focus', 'color': Colors.deepOrange},
       {'label': 'Analytics', 'icon': Icons.insights_outlined, 'route': '/analytics', 'color': Colors.indigo},
       {'label': 'Calendar', 'icon': Icons.calendar_month_outlined, 'route': '/calendar', 'color': Colors.blue},
       {'label': 'Goals', 'icon': Icons.flag_outlined, 'route': '/goals', 'color': Colors.purple},
       {'label': 'Journal', 'icon': Icons.book_outlined, 'route': '/journal', 'color': Colors.teal},
       {'label': 'Documents', 'icon': Icons.attach_file_outlined, 'route': '/documents', 'color': Colors.orange},
-      {'label': 'Explore', 'icon': Icons.api_outlined, 'route': '/explore', 'color': Colors.green},
+      {'label': 'Explore', 'icon': Icons.explore_outlined, 'route': '/explore', 'color': Colors.green},
     ];
 
     return SizedBox(

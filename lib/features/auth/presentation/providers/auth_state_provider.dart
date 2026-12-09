@@ -99,12 +99,17 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> signInWithGoogle() async {
+    if (state == AuthState.loading) return;
     try {
       state = AuthState.loading;
       await _repository.signInWithGoogle();
       _updateStateFromCurrentUser();
     } catch (e) {
-      state = AuthState.error;
+      if (e.toString().contains('cancelled') || e.toString().contains('canceled')) {
+        state = AuthState.unauthenticated;
+      } else {
+        state = AuthState.error;
+      }
       rethrow;
     }
   }

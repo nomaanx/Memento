@@ -183,7 +183,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const Divider(),
             const SizedBox(height: AppSpacing.m),
 
-            // University Modules Quick Navigation
+            // Preferences & Alerts
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'PREFERENCES & ALERTS',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            _buildModuleTile(
+              context,
+              icon: Icons.notifications_active_outlined,
+              title: 'Notification Preferences',
+              subtitle: 'Push notifications, email alerts, and reminder lead times',
+              route: '/settings/notifications',
+            ),
+
+            const SizedBox(height: AppSpacing.l),
+            const Divider(),
+            const SizedBox(height: AppSpacing.m),
+
+            // Workspace Modules Quick Navigation
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -233,16 +258,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             _buildModuleTile(
               context,
-              icon: Icons.api_outlined,
-              title: 'Explore & REST Feeds',
-              subtitle: 'REST API & JSON demonstration (DummyJSON)',
+              icon: Icons.explore_outlined,
+              title: 'Knowledge Explorer',
+              subtitle: 'Search and discover your notes, ideas, and insights',
               route: '/explore',
             ),
 
             const SizedBox(height: AppSpacing.l),
             const Divider(),
             const SizedBox(height: AppSpacing.l),
-            
+
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(

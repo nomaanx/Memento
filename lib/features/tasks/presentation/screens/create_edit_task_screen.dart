@@ -6,6 +6,7 @@ import 'package:memento/features/tasks/presentation/providers/task_provider.dart
 import 'package:memento/features/projects/presentation/providers/project_provider.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/core/theme/app_spacing.dart';
+import 'package:memento/features/tasks/domain/utils/task_due_date_utils.dart';
 import 'package:uuid/uuid.dart';
 import 'package:intl/intl.dart';
 
@@ -27,9 +28,10 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
   
   String _priority = 'Medium';
   DateTime? _dueDate;
+  TimeOfDay? _dueTime;
   String? _projectId;
 
-  final List<String> _priorities = ['Low', 'Medium', 'High'];
+  final List<String> _priorities = ['Low', 'Medium', 'High', 'Urgent'];
 
   AppTask? _currentTask;
 
@@ -58,7 +60,12 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
         _titleController.text = _currentTask!.title;
         _descController.text = _currentTask!.description ?? '';
         _priority = _currentTask!.priority ?? 'Medium';
-        _dueDate = _currentTask!.dueDate;
+        _dueDate = _currentTask!.dueDate?.toLocal();
+        if (_dueDate != null && TaskDueDateUtils.hasExplicitDueTime(_dueDate!)) {
+          _dueTime = TimeOfDay.fromDateTime(_dueDate!);
+        } else {
+          _dueTime = null;
+        }
         _projectId = _currentTask!.projectId;
       }
       _isInitialized = true;
@@ -81,7 +88,37 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
     );
     if (picked != null) {
       setState(() {
-        _dueDate = picked;
+        if (_dueTime != null) {
+          _dueDate = DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            _dueTime!.hour,
+            _dueTime!.minute,
+          );
+        } else {
+          _dueDate = DateTime(picked.year, picked.month, picked.day);
+        }
+      });
+    }
+  }
+
+  Future<void> _selectDueTime(BuildContext context) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _dueTime ?? TimeOfDay.now(),
+    );
+    if (picked != null) {
+      setState(() {
+        _dueTime = picked;
+        final base = _dueDate ?? DateTime.now();
+        _dueDate = DateTime(
+          base.year,
+          base.month,
+          base.day,
+          picked.hour,
+          picked.minute,
+        );
       });
     }
   }
@@ -228,7 +265,53 @@ class _CreateEditTaskScreenState extends ConsumerState<CreateEditTaskScreen> {
                       if (_dueDate != null)
                         IconButton(
                           icon: const Icon(Icons.clear, size: 20),
-                          onPressed: () => setState(() => _dueDate = null),
+                          onPressed: () => setState(() {
+                            _dueDate = null;
+                            _dueTime = null;
+                          }),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.l),
+              const Text('Due Time'),
+              const SizedBox(height: AppSpacing.s),
+              InkWell(
+                onTap: () => _selectDueTime(context),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.m),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.access_time, size: 20),
+                      const SizedBox(width: AppSpacing.m),
+                      Text(
+                        _dueTime != null && _dueDate != null
+                            ? DateFormat.jm().format(_dueDate!)
+                            : 'No time set',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      const Spacer(),
+                      if (_dueTime != null)
+                        IconButton(
+                          icon: const Icon(Icons.clear, size: 20),
+                          onPressed: () => setState(() {
+                            _dueTime = null;
+                            if (_dueDate != null) {
+                              _dueDate = DateTime(
+                                _dueDate!.year,
+                                _dueDate!.month,
+                                _dueDate!.day,
+                              );
+                            }
+                          }),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                         ),

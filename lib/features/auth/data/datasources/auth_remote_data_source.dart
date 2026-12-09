@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:memento/features/auth/domain/entities/auth_user.dart';
 import 'package:memento/features/auth/domain/entities/user_profile.dart';
 import 'package:memento/features/auth/data/models/user_profile_model.dart';
@@ -226,43 +227,99 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         );
       } else {
         final credential = await signInWithGoogleMobile(_firebaseAuth);
-        if (credential == null) return;
+        if (credential == null) {
+          throw AuthenticationException(
+            'User cancelled sign-in.',
+            code: 'sign_in_canceled',
+          );
+        }
         userCredential = credential;
       }
 
       final user = userCredential.user;
 
       if (user != null) {
-        final userDoc = await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .get();
-        if (!userDoc.exists) {
-          final profile = UserProfile(
-            uid: user.uid,
-            displayName: user.displayName,
-            email: user.email,
-            photoUrl: user.photoURL,
-            authProvider: 'google.com',
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          );
-          await _firestore
+        try {
+          final userDoc = await _firestore
               .collection('users')
               .doc(user.uid)
-              .set(UserProfileModel.toJson(profile));
+              .get();
+          if (!userDoc.exists) {
+            final profile = UserProfile(
+              uid: user.uid,
+              displayName: user.displayName,
+              email: user.email,
+              photoUrl: user.photoURL,
+              authProvider: 'google.com',
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+            );
+            await _firestore
+                .collection('users')
+                .doc(user.uid)
+                .set(UserProfileModel.toJson(profile));
+          }
+        } catch (dbError) {
+          debugPrint('[AUTH_DIAGNOSTIC] Firestore Google profile sync skipped (non-fatal): $dbError');
         }
       }
+    } on AuthenticationException {
+      rethrow;
     } on FirebaseAuthException catch (e) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signInWithGoogle FirebaseAuthException: '
+        'code=${e.code}, message=${e.message}',
+      );
       throw AuthenticationException(
         _mapFirebaseError(e.code, e.message),
         code: e.code,
       );
-    } catch (e) {
+    } on PlatformException catch (e) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signInWithGoogle PlatformException: '
+        'code=${e.code}, message=${e.message}',
+      );
       throw AuthenticationException(
-        'An unexpected error occurred during Google Sign-In.',
+        _mapGooglePlatformError(e),
+        code: e.code,
+        details: e.message,
+      );
+    } catch (e, stack) {
+      debugPrint(
+        '[AUTH_DIAGNOSTIC] signInWithGoogle unexpected error: '
+        'type=${e.runtimeType}, error=$e\n$stack',
+      );
+      throw AuthenticationException(
+        'Authentication failed. Please try again.',
+        details: e.toString(),
       );
     }
+  }
+
+  String _mapGooglePlatformError(PlatformException e) {
+    final code = e.code.toLowerCase();
+    final msg = (e.message ?? '').toLowerCase();
+
+    if (code.contains('cancel') || msg.contains('cancel')) {
+      return 'User cancelled sign-in.';
+    }
+    if (code.contains('network') || msg.contains('network') || msg.contains('apiexception: 7')) {
+      return 'Unable to connect. Check your internet connection.';
+    }
+    if (code.contains('play_services') ||
+        code.contains('service_missing') ||
+        code.contains('service_updating') ||
+        code.contains('service_disabled') ||
+        msg.contains('play services')) {
+      return 'Google Play Services is unavailable or needs updating.';
+    }
+    if (code == 'sign_in_failed' ||
+        msg.contains('apiexception: 10') ||
+        msg.contains('apiexception: 12500') ||
+        msg.contains('developer_error')) {
+      return 'Google Sign-In is not configured correctly.';
+    }
+    return 'Authentication failed. Please try again.';
   }
 
 
@@ -324,7 +381,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       }
       return null;
     } catch (e) {
-      throw DatabaseException('Failed to get user profile', details: e);
+      debugPrint('[AUTH_DIAGNOSTIC] getUserProfile skipped (Firestore optional): $e');
+      return null;
     }
   }
 
@@ -338,11 +396,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       
       await user.updateDisplayName(displayName);
       
-      await _firestore.collection('users').doc(user.uid).update({
-        'displayName': displayName,
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
+      try {
+        await _firestore.collection('users').doc(user.uid).update({
+          'displayName': displayName,
+          'updatedAt': DateTime.now().toIso8601String(),
+        });
+      } catch (dbError) {
+        debugPrint('[AUTH_DIAGNOSTIC] Firestore updateProfile skipped (non-fatal): $dbError');
+      }
     } catch (e) {
+      if (e is AuthenticationException) rethrow;
       throw AuthenticationException('Failed to update profile: $e');
     }
   }

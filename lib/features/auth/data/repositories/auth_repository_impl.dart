@@ -78,6 +78,26 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<UserProfile?> getUserProfile(String uid) async {
+    final localProfile = await _localDataSource.getUserProfile(uid);
+    if (localProfile != null) {
+      return localProfile;
+    }
+
+    final currentUser = _remoteDataSource.currentUser;
+    if (currentUser != null && currentUser.uid == uid) {
+      final fallback = UserProfile(
+        uid: uid,
+        displayName: currentUser.displayName,
+        email: currentUser.email,
+        photoUrl: currentUser.photoUrl,
+        authProvider: currentUser.authProvider,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await _localDataSource.saveUserProfile(fallback);
+      return fallback;
+    }
+
     try {
       final remoteProfile = await _remoteDataSource.getUserProfile(uid);
       if (remoteProfile != null) {
@@ -87,7 +107,7 @@ class AuthRepositoryImpl implements AuthRepository {
     } catch (e) {
       debugPrint('[AUTH_DIAGNOSTIC] getUserProfile remote fetch error: $e');
     }
-    return _localDataSource.getUserProfile(uid);
+    return null;
   }
 
   @override
@@ -101,49 +121,22 @@ class AuthRepositoryImpl implements AuthRepository {
 
   Future<void> _syncProfile(String uid) async {
     try {
-      final profile = await _remoteDataSource.getUserProfile(uid);
-      if (profile != null) {
+      final currentUser = _remoteDataSource.currentUser;
+      if (currentUser != null) {
+        final localProfile = await _localDataSource.getUserProfile(uid);
+        final profile = UserProfile(
+          uid: uid,
+          displayName: currentUser.displayName ?? localProfile?.displayName,
+          email: currentUser.email ?? localProfile?.email,
+          photoUrl: currentUser.photoUrl ?? localProfile?.photoUrl,
+          authProvider: currentUser.authProvider,
+          createdAt: localProfile?.createdAt ?? DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
         await _localDataSource.saveUserProfile(profile);
-      } else {
-        final currentUser = _remoteDataSource.currentUser;
-        if (currentUser != null) {
-          final localProfile = await _localDataSource.getUserProfile(uid);
-          if (localProfile == null) {
-            final fallback = UserProfile(
-              uid: uid,
-              displayName: currentUser.displayName,
-              email: currentUser.email,
-              photoUrl: currentUser.photoUrl,
-              authProvider: currentUser.authProvider,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            );
-            await _localDataSource.saveUserProfile(fallback);
-          }
-        }
       }
     } catch (e) {
-      debugPrint('[AUTH_DIAGNOSTIC] _syncProfile non-fatal error: $e');
-      try {
-        final currentUser = _remoteDataSource.currentUser;
-        if (currentUser != null) {
-          final localProfile = await _localDataSource.getUserProfile(uid);
-          if (localProfile == null) {
-            final fallback = UserProfile(
-              uid: uid,
-              displayName: currentUser.displayName,
-              email: currentUser.email,
-              photoUrl: currentUser.photoUrl,
-              authProvider: currentUser.authProvider,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            );
-            await _localDataSource.saveUserProfile(fallback);
-          }
-        }
-      } catch (fallbackError) {
-        debugPrint('[AUTH_DIAGNOSTIC] _syncProfile local fallback error: $fallbackError');
-      }
+      debugPrint('[AUTH_DIAGNOSTIC] _syncProfile error: $e');
     }
   }
 }

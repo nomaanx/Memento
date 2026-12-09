@@ -139,52 +139,64 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           const SizedBox(width: AppSpacing.s),
         ],
       ),
-      body: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, 0),
-              child: TextFormField(
-                controller: _titleController,
-                style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                decoration: const InputDecoration(
-                  hintText: 'Note Title',
-                  border: InputBorder.none,
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom,
                 ),
-                validator: (value) => value == null || value.trim().isEmpty ? 'Title is required' : null,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String?>(
-                      initialValue: _projectId,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
-                        border: InputBorder.none,
-                        prefixIcon: Icon(Icons.folder_outlined, size: 18),
-                        hintText: 'Workspace',
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('No Workspace'),
-                        ),
-                        if (projectsState.hasValue)
-                          ...projectsState.value!.map(
-                            (p) => DropdownMenuItem<String?>(
-                              value: p.id,
-                              child: Text(p.name, overflow: TextOverflow.ellipsis),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, 0),
+                          child: TextFormField(
+                            controller: _titleController,
+                            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                            maxLines: null,
+                            decoration: const InputDecoration(
+                              hintText: 'Note Title',
+                              border: InputBorder.none,
                             ),
+                            validator: (value) => value == null || value.trim().isEmpty ? 'Title is required' : null,
                           ),
-                      ],
-                      onChanged: (val) => setState(() => _projectId = val),
-                    ),
-                  ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<String?>(
+                                  isExpanded: true,
+                                  initialValue: _projectId,
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
+                                    border: InputBorder.none,
+                                    prefixIcon: Icon(Icons.folder_outlined, size: 18),
+                                    hintText: 'Workspace',
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem<String?>(
+                                      value: null,
+                                      child: Text('No Workspace', overflow: TextOverflow.ellipsis),
+                                    ),
+                                    if (projectsState.hasValue)
+                                      ...projectsState.value!.map(
+                                        (p) => DropdownMenuItem<String?>(
+                                          value: p.id,
+                                          child: Text(p.name, overflow: TextOverflow.ellipsis),
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (val) => setState(() => _projectId = val),
+                                ),
+                              ),
                   const SizedBox(width: AppSpacing.m),
                   Expanded(
                     child: TextFormField(
@@ -227,13 +239,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     hintText: 'Start writing... (Markdown supported)',
                     border: InputBorder.none,
                   ),
+                  minLines: 8,
                   maxLines: null,
-                  expands: true,
                   keyboardType: TextInputType.multiline,
                 ),
               ),
             ),
           ],
+        ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

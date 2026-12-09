@@ -8,6 +8,9 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/preferences_storage.dart';
+import 'features/auth/presentation/providers/auth_provider.dart';
+import 'features/auth/presentation/providers/auth_state_provider.dart';
+import 'features/notifications/presentation/providers/notification_providers.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,11 +36,57 @@ void main() async {
   );
 }
 
-class MementoApp extends ConsumerWidget {
+class MementoApp extends ConsumerStatefulWidget {
   const MementoApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MementoApp> createState() => _MementoAppState();
+}
+
+class _MementoAppState extends ConsumerState<MementoApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initNotifications();
+    });
+  }
+
+  void _initNotifications() {
+    final router = ref.read(routerProvider);
+    final pushService = ref.read(pushNotificationServiceProvider);
+
+    pushService.initialize(
+      onNavigate: (payload) {
+        final targetRoute = payload.getSafeRoute();
+        debugPrint('[NOTIFICATION_NAV] Navigating to: $targetRoute');
+        router.push(targetRoute);
+      },
+    );
+
+    // Initial check if user is already authenticated
+    final authUser = ref.read(authRepositoryProvider).currentUser;
+    if (authUser != null) {
+      pushService.onUserAuthenticated(authUser.uid);
+      ref.read(reminderSchedulerServiceProvider).syncAllTaskReminders(authUser.uid);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Listen to auth changes for token registration & logout cleanup
+    ref.listen<AuthState>(authStateProvider, (prev, next) {
+      final pushService = ref.read(pushNotificationServiceProvider);
+      final authUser = ref.read(authRepositoryProvider).currentUser;
+
+      if (next == AuthState.authenticated && authUser != null) {
+        pushService.onUserAuthenticated(authUser.uid);
+        ref.read(reminderSchedulerServiceProvider).syncAllTaskReminders(authUser.uid);
+      } else if (next == AuthState.unauthenticated) {
+        pushService.onUserSignedOut();
+      }
+    });
+
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
 

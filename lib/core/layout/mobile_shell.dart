@@ -34,13 +34,12 @@ class MobileShell extends StatelessWidget {
       body: child,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
+          border: Border(
+            top: BorderSide(
+              color: theme.dividerColor,
+              width: 1,
             ),
-          ],
+          ),
         ),
         child: NavigationBar(
           selectedIndex: currentIndex < mobileItems.length ? currentIndex : 0,

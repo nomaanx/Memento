@@ -5,6 +5,8 @@ import 'package:memento/features/tasks/presentation/providers/task_provider.dart
 import 'package:go_router/go_router.dart';
 import 'package:memento/core/widgets/memento_card.dart';
 import 'package:memento/core/widgets/memento_state_views.dart';
+import 'package:memento/features/tasks/presentation/widgets/complete_task_dialog.dart';
+import 'package:memento/features/tasks/domain/utils/task_due_date_utils.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:intl/intl.dart';
 
@@ -59,8 +61,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                 if (t.projectId != _selectedProjectId) return false;
               }
             }
-            if (_selectedPriority != 'all') {
-              if (t.priority != _selectedPriority) return false;
+            if (_selectedPriority != null && _selectedPriority != 'all') {
+              final taskPriority = (t.priority ?? '').trim().toLowerCase();
+              final selected = _selectedPriority!.trim().toLowerCase();
+              if (taskPriority != selected) return false;
             }
             return true;
           }).toList();
@@ -90,6 +94,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue: _selectedProjectId,
                           decoration: const InputDecoration(
                             isDense: true,
@@ -98,8 +103,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             labelText: 'Project',
                           ),
                           items: [
-                            const DropdownMenuItem(value: 'all', child: Text('All projects')),
-                            const DropdownMenuItem(value: 'none', child: Text('No project')),
+                            const DropdownMenuItem(value: 'all', child: Text('All projects', overflow: TextOverflow.ellipsis)),
+                            const DropdownMenuItem(value: 'none', child: Text('No project', overflow: TextOverflow.ellipsis)),
                             if (projectsState.hasValue)
                               ...projectsState.value!.map((p) => DropdownMenuItem(
                                 value: p.id,
@@ -112,6 +117,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       const SizedBox(width: AppSpacing.m),
                       Expanded(
                         child: DropdownButtonFormField<String>(
+                          isExpanded: true,
                           initialValue: _selectedPriority,
                           decoration: const InputDecoration(
                             isDense: true,
@@ -120,12 +126,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             labelText: 'Priority',
                           ),
                           items: const [
-                            DropdownMenuItem(value: 'all', child: Text('All priorities')),
-                            DropdownMenuItem(value: 'High', child: Text('High')),
-                            DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                            DropdownMenuItem(value: 'Low', child: Text('Low')),
+                            DropdownMenuItem(value: 'all', child: Text('All priorities', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'Low', child: Text('Low', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'Medium', child: Text('Medium', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'High', child: Text('High', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'Urgent', child: Text('Urgent', overflow: TextOverflow.ellipsis)),
                           ],
-                          onChanged: (value) => setState(() => _selectedPriority = value),
+                          onChanged: (value) => setState(() => _selectedPriority = value ?? 'all'),
                         ),
                       ),
                     ],
@@ -223,11 +230,15 @@ class TaskCard extends ConsumerWidget {
               isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
               color: isCompleted ? theme.colorScheme.primary : theme.colorScheme.onSurface.withValues(alpha: 0.4),
             ),
-            onPressed: () {
-              ref.read(tasksProvider.notifier).updateTask(
-                task.copyWith(status: isCompleted ? 'pending' : 'completed'),
-              );
-            },
+            onPressed: isCompleted
+                ? null
+                : () {
+                    showCompleteTaskConfirmationDialog(
+                      context: context,
+                      ref: ref,
+                      task: task,
+                    );
+                  },
           ),
           Expanded(
             child: Column(
@@ -243,20 +254,39 @@ class TaskCard extends ConsumerWidget {
                 ),
                 if (task.dueDate != null || task.priority != null) ...[
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    spacing: AppSpacing.m,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (task.dueDate != null) ...[
-                        Icon(Icons.calendar_today, size: 12, color: theme.colorScheme.error),
-                        const SizedBox(width: 4),
-                        Text(
-                          DateFormat('MMM d').format(task.dueDate!),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
+                      if (task.dueDate != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_today,
+                              size: 12,
+                              color: TaskDueDateUtils.isTaskOverdue(task)
+                                  ? theme.colorScheme.error
+                                  : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                TaskDueDateUtils.hasExplicitDueTime(task.dueDate!)
+                                    ? '${DateFormat('MMM d').format(task.dueDate!.toLocal())} • ${DateFormat.jm().format(task.dueDate!.toLocal())}'
+                                    : DateFormat('MMM d').format(task.dueDate!.toLocal()),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: TaskDueDateUtils.isTaskOverdue(task)
+                                      ? theme.colorScheme.error
+                                      : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpacing.m),
-                      ],
-                      if (task.priority != null && !isCompleted) ...[
+                      if (task.priority != null && !isCompleted)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
@@ -268,9 +298,9 @@ class TaskCard extends ConsumerWidget {
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSecondaryContainer,
                             ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],

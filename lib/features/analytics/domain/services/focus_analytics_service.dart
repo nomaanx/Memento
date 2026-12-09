@@ -35,22 +35,6 @@ class FocusAnalyticsService {
     final Map<String, int> dailyMinutesMap = {};
 
     for (final s in sessions) {
-      final sDate = DateTime(s.startTime.year, s.startTime.month, s.startTime.day);
-      final dateKey = '${sDate.year}-${sDate.month.toString().padLeft(2, '0')}-${sDate.day.toString().padLeft(2, '0')}';
-
-      // Duration: only count actual focused duration
-      final duration = s.actualDuration;
-      totalFocusSec += duration;
-
-      if (s.isCompleted) {
-        completedCount++;
-        totalCompletedSec += duration;
-        if (s.plannedDuration > 0) {
-          totalPlannedSec += s.plannedDuration;
-          totalActualSecOnEstimated += duration;
-        }
-      }
-
       if (s.isCancelled) {
         cancelledCount++;
       }
@@ -59,12 +43,28 @@ class FocusAnalyticsService {
         interruptedCount++;
       }
 
-      if (duration > 0 && (s.isCompleted || s.isCancelled)) {
-        activeDaysSet.add(dateKey);
-        dailyMinutesMap[dateKey] = (dailyMinutesMap[dateKey] ?? 0) + (duration ~/ 60);
+      // Exclude cancelled, running, or invalid sessions from completed focus metrics
+      if (!s.isCompleted || s.actualDuration <= 0) {
+        continue;
       }
 
-      // Time range checks based on local date
+      final sDate = DateTime(s.startTime.year, s.startTime.month, s.startTime.day);
+      final dateKey = '${sDate.year}-${sDate.month.toString().padLeft(2, '0')}-${sDate.day.toString().padLeft(2, '0')}';
+      final duration = s.actualDuration;
+
+      completedCount++;
+      totalFocusSec += duration;
+      totalCompletedSec += duration;
+
+      if (s.plannedDuration > 0) {
+        totalPlannedSec += s.plannedDuration;
+        totalActualSecOnEstimated += duration;
+      }
+
+      activeDaysSet.add(dateKey);
+      dailyMinutesMap[dateKey] = (dailyMinutesMap[dateKey] ?? 0) + (duration ~/ 60);
+
+      // Time range checks based on session local date
       if (!s.startTime.isBefore(todayStart)) {
         todayFocusSec += duration;
       }
@@ -78,7 +78,7 @@ class FocusAnalyticsService {
 
     final avgCompletedDuration = completedCount > 0 ? totalCompletedSec ~/ completedCount : 0;
 
-    // Calculate current streak
+    // Calculate current streak based on days with completed focus
     int streak = 0;
     DateTime checkDate = todayStart;
     final todayKey = '${todayStart.year}-${todayStart.month.toString().padLeft(2, '0')}-${todayStart.day.toString().padLeft(2, '0')}';
@@ -126,7 +126,7 @@ class FocusAnalyticsService {
       ));
     }
 
-    // Project breakdown
+    // Project breakdown: only completed sessions with positive duration
     final Map<String, int> projectMinutesMap = {};
     final Map<String, String> projectNameMap = {
       for (final p in projects) p.id: p.name,
@@ -136,7 +136,7 @@ class FocusAnalyticsService {
     };
 
     for (final s in sessions) {
-      if (s.actualDuration <= 0) continue;
+      if (!s.isCompleted || s.actualDuration <= 0) continue;
       String? projId = s.projectId;
       if (projId == null && s.taskId != null) {
         projId = taskProjectMap[s.taskId];
