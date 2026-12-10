@@ -133,12 +133,20 @@ class ReminderSchedulerService {
       await localNotifications.cancelNotification(notificationId);
     } else {
       final leadTimeMinutes = prefs.reminderLeadTimeMinutes;
-      final scheduledDate = task.dueDate!.subtract(Duration(minutes: leadTimeMinutes));
+      var scheduledDate = task.dueDate!.subtract(Duration(minutes: leadTimeMinutes));
 
       if (scheduledDate.isBefore(now)) {
-        await localNotifications.cancelNotification(notificationId);
-        debugPrint('[REMINDER] Due date with lead time is in the past: $scheduledDate (now: $now). Skipping upcoming schedule.');
-      } else {
+        if (task.dueDate!.isAfter(now)) {
+          // Lead time is larger than remaining time until due; schedule a short-delay reminder.
+          scheduledDate = now.add(const Duration(seconds: 5));
+        } else {
+          await localNotifications.cancelNotification(notificationId);
+          debugPrint('[REMINDER] Due date is in the past: $scheduledDate (now: $now). Skipping upcoming schedule.');
+          scheduledDate = DateTime.fromMillisecondsSinceEpoch(0);
+        }
+      }
+
+      if (scheduledDate.millisecondsSinceEpoch > 0) {
         final payload = NotificationPayload(
           id: 'task_${task.id}',
           title: 'Task Reminder: ${task.title}',
@@ -211,6 +219,45 @@ class ReminderSchedulerService {
         debugPrint('[REMINDER] Sent immediate overdue notification for already-overdue task "${task.title}" (id=$overdueId)');
       }
     }
+  }
+
+  int _generateFocusNotificationId(String sessionId) {
+    return ('focus_$sessionId').hashCode & 0x7FFFFFFF;
+  }
+
+  /// Schedules an exact completion alert for an active Focus Studio session.
+  Future<void> scheduleFocusCompletion(
+    String sessionId,
+    Duration remainingDuration,
+  ) async {
+    if (remainingDuration <= Duration.zero) return;
+    final id = _generateFocusNotificationId(sessionId);
+    final scheduledDate = DateTime.now().add(remainingDuration);
+    final payload = NotificationPayload(
+      id: 'focus_$sessionId',
+      title: 'Focus Session Complete',
+      body: 'Your focus session has finished. Great work!',
+      type: NotificationType.taskReminder,
+      targetId: sessionId,
+      route: '/focus',
+      timestamp: scheduledDate,
+      data: {'sessionId': sessionId},
+    );
+    await localNotifications.scheduleNotification(
+      id: id,
+      title: payload.title,
+      body: payload.body,
+      scheduledDate: scheduledDate,
+      payload: payload,
+    );
+    debugPrint('[REMINDER] Scheduled focus completion at $scheduledDate (id=$id)');
+  }
+
+  /// Cancels a scheduled Focus Studio completion alert on pause or cancel.
+  Future<void> cancelFocusCompletion(String sessionId) async {
+    final id = _generateFocusNotificationId(sessionId);
+    await localNotifications.cancelNotification(id);
+    debugPrint('[REMINDER] Cancelled focus completion (id=$id)');
   }
 
   /// Cancels a scheduled task reminder when task is deleted.

@@ -8,6 +8,7 @@ import 'package:memento/features/focus/domain/repositories/focus_session_reposit
 import 'package:memento/features/focus/data/datasources/focus_session_local_data_source.dart';
 import 'package:memento/features/focus/data/repositories/focus_session_repository_impl.dart';
 import 'package:memento/features/focus/presentation/providers/focus_providers.dart';
+import 'package:memento/features/notifications/presentation/providers/notification_providers.dart';
 
 class FocusTimerNotifier extends Notifier<FocusTimerState> {
   final FocusSessionRepository? _injectedRepository;
@@ -118,6 +119,21 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
     );
 
     _startTicker();
+    _scheduleFocusAlert(session.id, plannedDuration);
+  }
+
+  void _scheduleFocusAlert(String sessionId, int seconds) {
+    try {
+      ref
+          .read(reminderSchedulerServiceProvider)
+          .scheduleFocusCompletion(sessionId, Duration(seconds: seconds));
+    } catch (_) {}
+  }
+
+  void _cancelFocusAlert(String sessionId) {
+    try {
+      ref.read(reminderSchedulerServiceProvider).cancelFocusCompletion(sessionId);
+    } catch (_) {}
   }
 
   /// Pause current active session
@@ -175,6 +191,21 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
     );
 
     _startTicker();
+    _scheduleFocusAlert(session.id, plannedDuration);
+  }
+
+  void _scheduleFocusAlert(String sessionId, int seconds) {
+    try {
+      ref
+          .read(reminderSchedulerServiceProvider)
+          .scheduleFocusCompletion(sessionId, Duration(seconds: seconds));
+    } catch (_) {}
+  }
+
+  void _cancelFocusAlert(String sessionId) {
+    try {
+      ref.read(reminderSchedulerServiceProvider).cancelFocusCompletion(sessionId);
+    } catch (_) {}
   }
 
   /// Complete current session (manually or when timer hits zero)

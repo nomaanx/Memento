@@ -328,10 +328,21 @@ class _NotificationSettingsScreenState
                         runSpacing: 8,
                         children: [
                           _buildLeadTimeChip(0, 'At due time', prefs.reminderLeadTimeMinutes),
-                          _buildLeadTimeChip(15, '15 min before', prefs.reminderLeadTimeMinutes),
-                          _buildLeadTimeChip(30, '30 min before', prefs.reminderLeadTimeMinutes),
-                          _buildLeadTimeChip(60, '1 hour before', prefs.reminderLeadTimeMinutes),
-                          _buildLeadTimeChip(1440, '1 day before', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(5, '5m', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(10, '10m', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(15, '15m', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(25, '25m', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(30, '30m', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(60, '60m', prefs.reminderLeadTimeMinutes),
+                          _buildLeadTimeChip(1440, '1 day', prefs.reminderLeadTimeMinutes),
+                          ActionChip(
+                            label: Text(
+                              ![0, 5, 10, 15, 25, 30, 60, 1440].contains(prefs.reminderLeadTimeMinutes)
+                                  ? 'Custom (${prefs.reminderLeadTimeMinutes}m)'
+                                  : 'Custom...',
+                            ),
+                            onPressed: () => _showCustomLeadTimeDialog(prefs.reminderLeadTimeMinutes),
+                          ),
                         ],
                       ),
                     ],
@@ -402,6 +413,45 @@ class _NotificationSettingsScreenState
         color: theme.colorScheme.primary,
       ),
     );
+  }
+
+  Future<void> _showCustomLeadTimeDialog(int currentMinutes) async {
+    final controller = TextEditingController(
+      text: currentMinutes > 0 ? currentMinutes.toString() : '15',
+    );
+    final result = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Custom Reminder Lead Time'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Minutes before due time (1–1440)',
+            hintText: 'e.g. 25',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text.trim());
+              if (parsed != null && parsed >= 1 && parsed <= 1440) {
+                Navigator.of(dialogContext).pop(parsed);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result != null && mounted) {
+      await ref.read(notificationPreferencesProvider.notifier).setReminderLeadTime(result);
+    }
   }
 
   Widget _buildLeadTimeChip(int minutes, String label, int currentSelected) {
