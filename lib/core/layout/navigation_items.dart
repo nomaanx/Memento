@@ -22,6 +22,12 @@ const List<NavigationItem> appNavigationItems = [
     route: '/home',
   ),
   NavigationItem(
+    label: '2027',
+    icon: Icons.track_changes_outlined,
+    activeIcon: Icons.track_changes_rounded,
+    route: '/command-center',
+  ),
+  NavigationItem(
     label: 'Focus',
     icon: Icons.timer_outlined,
     activeIcon: Icons.timer_rounded,

@@ -130,12 +130,6 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
     } catch (_) {}
   }
 
-  void _cancelFocusAlert(String sessionId) {
-    try {
-      ref.read(reminderSchedulerServiceProvider).cancelFocusCompletion(sessionId);
-    } catch (_) {}
-  }
-
   /// Pause current active session
   Future<void> pauseSession() async {
     if (!state.isRunning) return;
@@ -191,21 +185,9 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
     );
 
     _startTicker();
-    _scheduleFocusAlert(session.id, plannedDuration);
-  }
-
-  void _scheduleFocusAlert(String sessionId, int seconds) {
-    try {
-      ref
-          .read(reminderSchedulerServiceProvider)
-          .scheduleFocusCompletion(sessionId, Duration(seconds: seconds));
-    } catch (_) {}
-  }
-
-  void _cancelFocusAlert(String sessionId) {
-    try {
-      ref.read(reminderSchedulerServiceProvider).cancelFocusCompletion(sessionId);
-    } catch (_) {}
+    if (updatedSession != null) {
+      _scheduleFocusAlert(updatedSession.id, state.remainingSeconds);
+    }
   }
 
   /// Complete current session (manually or when timer hits zero)

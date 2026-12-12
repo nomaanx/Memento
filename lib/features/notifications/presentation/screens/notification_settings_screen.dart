@@ -450,7 +450,7 @@ class _NotificationSettingsScreenState
     );
     controller.dispose();
     if (result != null && mounted) {
-      await ref.read(notificationPreferencesProvider.notifier).setReminderLeadTime(result);
+      await ref.read(notificationPreferencesProvider.notifier).setLeadTime(result);
     }
   }
 

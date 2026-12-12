@@ -26,6 +26,7 @@ import 'package:memento/features/documents/presentation/screens/documents_screen
 import 'package:memento/features/journal/presentation/screens/journal_screen.dart';
 import 'package:memento/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:memento/features/explore/presentation/screens/explore_screen.dart';
+import 'package:memento/features/command_center/presentation/screens/command_center_screen.dart';
 import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 import 'package:memento/features/notifications/presentation/screens/notification_settings_screen.dart';
 import 'package:memento/features/intelligence/presentation/screens/memento_intelligence_screen.dart';
@@ -107,6 +108,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/home',
             builder: (context, state) => const DashboardScreen(),
+          ),
+          GoRoute(
+            path: '/command-center',
+            builder: (context, state) => const CommandCenterScreen(),
           ),
           GoRoute(
             path: '/focus',
