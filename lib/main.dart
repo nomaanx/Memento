@@ -92,7 +92,7 @@ class _MementoAppState extends ConsumerState<MementoApp> {
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'Memento',
+      title: 'SignalDesk',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,

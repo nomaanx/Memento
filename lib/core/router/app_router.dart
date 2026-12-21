@@ -27,6 +27,7 @@ import 'package:memento/features/journal/presentation/screens/journal_screen.dar
 import 'package:memento/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:memento/features/explore/presentation/screens/explore_screen.dart';
 import 'package:memento/features/command_center/presentation/screens/command_center_screen.dart';
+import 'package:memento/features/signalos/presentation/screens/signalos_screens.dart';
 import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 import 'package:memento/features/notifications/presentation/screens/notification_settings_screen.dart';
 import 'package:memento/features/intelligence/presentation/screens/memento_intelligence_screen.dart';
@@ -112,6 +113,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/command-center',
             builder: (context, state) => const CommandCenterScreen(),
+          ),
+          GoRoute(
+            path: '/signalos',
+            builder: (context, state) => const SignalOsPulseScreen(),
+            routes: [
+              GoRoute(
+                path: 'leads',
+                builder: (context, state) => const SignalOsLeadsScreen(),
+              ),
+              GoRoute(
+                path: 'proposals',
+                builder: (context, state) => const SignalOsProposalsScreen(),
+              ),
+            ],
           ),
           GoRoute(
             path: '/focus',

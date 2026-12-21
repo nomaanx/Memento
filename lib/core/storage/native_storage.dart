@@ -8,7 +8,8 @@ import 'storage_adapter.dart';
 
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
-  final int _version = 4;
+  Database? get rawDb => _db;
+  final int _version = 5;
 
   @override
   Future<void> initialize() async {
@@ -182,6 +183,7 @@ class NativeStorageAdapter implements StorageAdapter {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_startTime ON focus_sessions (startTime)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_taskId ON focus_sessions (taskId)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
+    await _createSignalOsTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -287,6 +289,54 @@ class NativeStorageAdapter implements StorageAdapter {
       await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_taskId ON focus_sessions (taskId)');
       await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
     }
+    if (oldVersion < 5) {
+      await _createSignalOsTables(db);
+    }
+  }
+
+  Future<void> _createSignalOsTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS signalos_leads_cache (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        company TEXT NOT NULL,
+        contact_name TEXT,
+        email TEXT,
+        source TEXT NOT NULL,
+        profile_url TEXT,
+        icp_score INTEGER NOT NULL DEFAULT 0,
+        email_verified INTEGER NOT NULL DEFAULT 0,
+        timezone TEXT,
+        status TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS signalos_proposals_cache (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        lead_id TEXT NOT NULL,
+        mailbox TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        body TEXT NOT NULL,
+        sla_expires_at INTEGER,
+        status TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS signalos_outbox (
+        idempotency_key TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        endpoint TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_signalos_leads_userId ON signalos_leads_cache (userId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_signalos_proposals_userId ON signalos_proposals_cache (userId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_signalos_outbox_userId ON signalos_outbox (userId)');
   }
 
   @override

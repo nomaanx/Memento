@@ -4,6 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:memento/core/theme/theme_mode_provider.dart';
+import 'package:memento/core/database/database_helper.dart';
+import 'package:memento/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:memento/features/projects/presentation/providers/project_provider.dart';
+import 'package:memento/features/tasks/presentation/providers/task_provider.dart';
+import 'package:memento/features/goals/presentation/providers/goal_provider.dart';
+import 'package:memento/features/notes/presentation/providers/note_provider.dart';
+import 'package:memento/features/calendar/presentation/providers/calendar_provider.dart';
+import 'package:memento/features/analytics/presentation/providers/analytics_provider.dart';
 import 'package:memento/core/widgets/memento_button.dart';
 import 'package:memento/core/widgets/memento_text_field.dart';
 
@@ -31,6 +39,64 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleResetTo2027GoalsOnly() async {
+    final user = ref.read(authStateProvider.notifier).currentUser;
+    if (user == null) return;
+
+    final goals = ref.read(goalsProvider).value ?? [];
+    final kept2027Count = goals.where((g) {
+      final is2027Deadline = g.deadline != null && g.deadline!.year == 2027;
+      return is2027Deadline ||
+          g.title.toLowerCase().contains('2027') ||
+          (g.description ?? '').toLowerCase().contains('2027');
+    }).length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset to 2027 Goals Only?'),
+        content: Text(
+          'This will permanently delete your projects, tasks, notes, journal entries, '
+          'calendar events, focus sessions, and non-2027 goals. '
+          '$kept2027Count 2027 goal(s) will be kept.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Reset Workspace'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final summary = await DatabaseHelper.purgeTo2027GoalsOnly(user.uid);
+    try {
+      await ref.read(localNotificationDataSourceProvider).cancelAll();
+    } catch (_) {}
+
+    ref.invalidate(projectsProvider);
+    ref.invalidate(tasksProvider);
+    ref.invalidate(goalsProvider);
+    ref.invalidate(notesProvider);
+    ref.invalidate(calendarEventsProvider);
+    ref.invalidate(analyticsProvider);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Workspace reset complete. Kept ${summary['keptGoals']} 2027 goal(s).',
+        ),
+      ),
+    );
   }
 
   Future<void> _handleLogout() async {
@@ -267,6 +333,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: AppSpacing.l),
             const Divider(),
             const SizedBox(height: AppSpacing.l),
+
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _handleResetTo2027GoalsOnly,
+                icon: const Icon(Icons.cleaning_services_outlined),
+                label: const Text('Reset to 2027 Goals Only'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.m),
 
             SizedBox(
               width: double.infinity,
