@@ -9,7 +9,7 @@ import 'storage_adapter.dart';
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
   Database? get rawDb => _db;
-  final int _version = 5;
+  final int _version = 6;
 
   @override
   Future<void> initialize() async {
@@ -184,6 +184,7 @@ class NativeStorageAdapter implements StorageAdapter {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_taskId ON focus_sessions (taskId)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
     await _createSignalOsTables(db);
+    await _createTaskCompletionLogsTable(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -292,6 +293,39 @@ class NativeStorageAdapter implements StorageAdapter {
     if (oldVersion < 5) {
       await _createSignalOsTables(db);
     }
+    if (oldVersion < 6) {
+      await _safeAddRoleTagColumn(db, 'tasks');
+      await _safeAddRoleTagColumn(db, 'projects');
+      await _safeAddRoleTagColumn(db, 'goals');
+      await _createTaskCompletionLogsTable(db);
+    }
+  }
+
+  Future<void> _safeAddRoleTagColumn(Database db, String table) async {
+    try {
+      await db.execute("ALTER TABLE $table ADD COLUMN roleTag TEXT DEFAULT 'CEO'");
+    } catch (_) {
+      // Column may already exist if created fresh
+    }
+  }
+
+  Future<void> _createTaskCompletionLogsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS task_completion_logs (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        taskId TEXT NOT NULL,
+        roleTag TEXT NOT NULL,
+        qaJson TEXT NOT NULL,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_task_completion_logs_userId ON task_completion_logs (userId)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_task_completion_logs_taskId ON task_completion_logs (taskId)',
+    );
   }
 
   Future<void> _createSignalOsTables(Database db) async {
