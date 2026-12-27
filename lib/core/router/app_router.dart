@@ -32,6 +32,8 @@ import 'package:memento/features/command_center/presentation/screens/achievement
 import 'package:memento/features/command_center/presentation/screens/routine_screen.dart';
 import 'package:memento/features/command_center/presentation/screens/roles_breakdown_screen.dart';
 import 'package:memento/features/intelligence/presentation/screens/intelligence_hub_screen.dart';
+import 'package:memento/features/command_center/presentation/screens/decision_journal_screen.dart';
+import 'package:memento/features/command_center/presentation/screens/weekly_ceo_memo_screen.dart';
 import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 import 'package:memento/features/notifications/presentation/screens/notification_settings_screen.dart';
 import 'package:memento/features/intelligence/presentation/screens/memento_intelligence_screen.dart';
@@ -133,6 +135,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/intelligence',
             builder: (context, state) => const IntelligenceHubScreen(),
+          ),
+          GoRoute(
+            path: '/decisions',
+            builder: (context, state) => const DecisionJournalScreen(),
+          ),
+          GoRoute(
+            path: '/weekly-review',
+            builder: (context, state) => const WeeklyCeoMemoScreen(),
           ),
           GoRoute(
             path: '/signalos',

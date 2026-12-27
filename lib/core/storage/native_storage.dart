@@ -9,7 +9,7 @@ import 'storage_adapter.dart';
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
   Database? get rawDb => _db;
-  final int _version = 7;
+  final int _version = 8;
 
   @override
   Future<void> initialize() async {
@@ -303,6 +303,69 @@ class NativeStorageAdapter implements StorageAdapter {
     if (oldVersion < 7) {
       await _createFounderOsTables(db);
     }
+    if (oldVersion < 8) {
+      await _safeAddColumn(db, 'tasks', 'estimatedRevenueImpact REAL DEFAULT 0');
+      await _safeAddColumn(db, 'tasks', 'estimatedHours REAL DEFAULT 1');
+      await _safeAddColumn(db, 'projects', 'estimatedRevenueImpact REAL DEFAULT 0');
+      await _safeAddColumn(db, 'projects', 'estimatedHours REAL DEFAULT 1');
+      await _safeAddColumn(db, 'completion_gate_logs', "proofType TEXT DEFAULT 'none'");
+      await _safeAddColumn(db, 'completion_gate_logs', 'proofValue TEXT');
+      await _createFounderOsV8Tables(db);
+    }
+  }
+
+  Future<void> _safeAddColumn(Database db, String table, String columnDef) async {
+    try {
+      await db.execute('ALTER TABLE $table ADD COLUMN $columnDef');
+    } catch (_) {}
+  }
+
+  Future<void> _createFounderOsV8Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_energy_logs (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        date TEXT NOT NULL,
+        energyScore INTEGER NOT NULL,
+        sleepHours REAL NOT NULL,
+        deepWorkMinutes INTEGER NOT NULL DEFAULT 0,
+        maintenanceModeTriggered INTEGER NOT NULL DEFAULT 0,
+        createdAt INTEGER NOT NULL,
+        UNIQUE(userId, date)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS decision_logs (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        entityType TEXT NOT NULL,
+        entityId TEXT,
+        title TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        reasoning TEXT NOT NULL,
+        preMortemRisk TEXT NOT NULL,
+        reviewDate INTEGER NOT NULL,
+        outcomeNotes TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS weekly_memos (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        weekStartDate TEXT NOT NULL,
+        revenueDelta REAL NOT NULL DEFAULT 0,
+        requiredWeeklyPace REAL NOT NULL DEFAULT 0,
+        missingMinutes INTEGER NOT NULL DEFAULT 0,
+        biggestTimeSink TEXT,
+        topWinsJson TEXT NOT NULL,
+        unresolvedPenalties REAL NOT NULL DEFAULT 0,
+        betsJson TEXT NOT NULL,
+        narrativeText TEXT NOT NULL,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createFounderOsTables(Database db) async {
