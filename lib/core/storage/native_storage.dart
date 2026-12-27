@@ -9,7 +9,7 @@ import 'storage_adapter.dart';
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
   Database? get rawDb => _db;
-  final int _version = 6;
+  final int _version = 7;
 
   @override
   Future<void> initialize() async {
@@ -185,6 +185,7 @@ class NativeStorageAdapter implements StorageAdapter {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_focus_sessions_projectId ON focus_sessions (projectId)');
     await _createSignalOsTables(db);
     await _createTaskCompletionLogsTable(db);
+    await _createFounderOsTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -299,6 +300,84 @@ class NativeStorageAdapter implements StorageAdapter {
       await _safeAddRoleTagColumn(db, 'goals');
       await _createTaskCompletionLogsTable(db);
     }
+    if (oldVersion < 7) {
+      await _createFounderOsTables(db);
+    }
+  }
+
+  Future<void> _createFounderOsTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS revenue_entries (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        productId TEXT,
+        source TEXT NOT NULL,
+        amount REAL NOT NULL,
+        date INTEGER NOT NULL,
+        notes TEXT,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS completion_gate_logs (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        entityType TEXT NOT NULL,
+        entityId TEXT NOT NULL,
+        roleTag TEXT NOT NULL,
+        qaJson TEXT NOT NULL,
+        score REAL NOT NULL,
+        feedback TEXT NOT NULL,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS penalty_ledger (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        entityType TEXT NOT NULL,
+        entityId TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        amount REAL NOT NULL,
+        unit TEXT NOT NULL,
+        status TEXT NOT NULL,
+        createdAt INTEGER NOT NULL,
+        resolvedAt INTEGER
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS routine_blocks (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        startMinutes INTEGER NOT NULL,
+        durationMinutes INTEGER NOT NULL,
+        isProtected INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS routine_logs (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        blockId TEXT NOT NULL,
+        date INTEGER NOT NULL,
+        actualMinutes INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        createdAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS intel_feed_cache (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        title TEXT NOT NULL,
+        url TEXT NOT NULL,
+        source TEXT NOT NULL,
+        summary TEXT,
+        fetchedAt INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> _safeAddRoleTagColumn(Database db, String table) async {

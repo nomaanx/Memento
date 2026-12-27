@@ -28,6 +28,10 @@ import 'package:memento/features/analytics/presentation/screens/analytics_screen
 import 'package:memento/features/explore/presentation/screens/explore_screen.dart';
 import 'package:memento/features/command_center/presentation/screens/command_center_screen.dart';
 import 'package:memento/features/signalos/presentation/screens/signalos_screens.dart';
+import 'package:memento/features/command_center/presentation/screens/achievements_2027_screen.dart';
+import 'package:memento/features/command_center/presentation/screens/routine_screen.dart';
+import 'package:memento/features/command_center/presentation/screens/roles_breakdown_screen.dart';
+import 'package:memento/features/intelligence/presentation/screens/intelligence_hub_screen.dart';
 import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 import 'package:memento/features/notifications/presentation/screens/notification_settings_screen.dart';
 import 'package:memento/features/intelligence/presentation/screens/memento_intelligence_screen.dart';
@@ -113,6 +117,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/command-center',
             builder: (context, state) => const CommandCenterScreen(),
+          ),
+          GoRoute(
+            path: '/achievements-2027',
+            builder: (context, state) => const Achievements2027Screen(),
+          ),
+          GoRoute(
+            path: '/routine',
+            builder: (context, state) => const RoutineScreen(),
+          ),
+          GoRoute(
+            path: '/roles',
+            builder: (context, state) => const RolesBreakdownScreen(),
+          ),
+          GoRoute(
+            path: '/intelligence',
+            builder: (context, state) => const IntelligenceHubScreen(),
           ),
           GoRoute(
             path: '/signalos',
