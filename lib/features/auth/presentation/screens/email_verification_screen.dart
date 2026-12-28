@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:memento/features/auth/presentation/providers/auth_provider.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';

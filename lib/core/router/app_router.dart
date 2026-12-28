@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
@@ -34,6 +34,7 @@ import 'package:memento/features/command_center/presentation/screens/roles_break
 import 'package:memento/features/intelligence/presentation/screens/intelligence_hub_screen.dart';
 import 'package:memento/features/command_center/presentation/screens/decision_journal_screen.dart';
 import 'package:memento/features/command_center/presentation/screens/weekly_ceo_memo_screen.dart';
+import 'package:memento/features/voice_agent/presentation/screens/voice_agent_screen.dart';
 import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 import 'package:memento/features/notifications/presentation/screens/notification_settings_screen.dart';
 import 'package:memento/features/intelligence/presentation/screens/memento_intelligence_screen.dart';
@@ -143,6 +144,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/weekly-review',
             builder: (context, state) => const WeeklyCeoMemoScreen(),
+          ),
+          GoRoute(
+            path: '/voice-agent',
+            builder: (context, state) => const VoiceAgentScreen(),
           ),
           GoRoute(
             path: '/signalos',

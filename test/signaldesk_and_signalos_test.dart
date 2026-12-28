@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memento/core/widgets/signal_desk_logo.dart';
 import 'package:memento/features/signalos/domain/entities/signalos_models.dart';

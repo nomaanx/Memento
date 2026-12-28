@@ -9,7 +9,7 @@ import 'storage_adapter.dart';
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
   Database? get rawDb => _db;
-  final int _version = 8;
+  final int _version = 9;
 
   @override
   Future<void> initialize() async {
@@ -311,6 +311,31 @@ class NativeStorageAdapter implements StorageAdapter {
       await _safeAddColumn(db, 'completion_gate_logs', "proofType TEXT DEFAULT 'none'");
       await _safeAddColumn(db, 'completion_gate_logs', 'proofValue TEXT');
       await _createFounderOsV8Tables(db);
+    }
+    if (oldVersion < 9) {
+      await _safeAddColumn(db, 'revenue_entries', 'externalRefId TEXT');
+      await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_revenue_entries_externalRefId ON revenue_entries (externalRefId) WHERE externalRefId IS NOT NULL',
+      );
+      for (final t in ['tasks', 'projects', 'goals']) {
+        await _safeAddColumn(db, t, 'deletedAt TEXT');
+        await _safeAddColumn(db, t, "syncState TEXT DEFAULT 'synced'");
+        await _safeAddColumn(db, t, "workspaceId TEXT DEFAULT 'personal'");
+        await _safeAddColumn(db, t, 'ownerId TEXT');
+        await _safeAddColumn(db, t, 'assigneeLabel TEXT');
+      }
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS global_sync_outbox (
+          idempotencyKey TEXT PRIMARY KEY,
+          userId TEXT NOT NULL,
+          entityType TEXT NOT NULL,
+          entityId TEXT NOT NULL,
+          operation TEXT NOT NULL,
+          payloadJson TEXT NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          createdAt INTEGER NOT NULL
+        )
+      ''');
     }
   }
 

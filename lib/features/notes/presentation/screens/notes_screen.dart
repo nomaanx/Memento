@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:memento/features/notes/domain/entities/note.dart';
 import 'package:memento/features/notes/presentation/providers/note_provider.dart';

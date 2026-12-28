@@ -1,102 +1,126 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Minimal SignalFoundry-aligned SignalDesk logo mark:
-/// 3 staggered vertical rounded bars in Coral (#E85D2A) on Matte Charcoal (#111214).
+/// Crisp, flat geometric SignalDesk founder-OS mark:
+/// Two stacked obsidian/stone bars + one Signal Coral (#E85D2A) action notch.
 class SignalDeskLogo extends StatelessWidget {
   final double size;
-  final Color backgroundColor;
-  final Color markColor;
+  final bool showWordmark;
+  final bool compact;
+  final bool? onDark;
 
   const SignalDeskLogo({
     super.key,
     this.size = 48,
-    this.backgroundColor = const Color(0xFF111214),
-    this.markColor = const Color(0xFFE85D2A),
+    this.showWordmark = false,
+    this.compact = false,
+    this.onDark,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final isDark = onDark ?? (Theme.of(context).brightness == Brightness.dark);
+    final markColor = isDark ? const Color(0xFFF7F5F0) : const Color(0xFF0D0E10);
+    const coralColor = Color(0xFFE85D2A);
+
+    final mark = SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _SignalDeskLogoPainter(
-          backgroundColor: backgroundColor,
           markColor: markColor,
+          coralColor: coralColor,
         ),
       ),
+    );
+
+    if (compact || !showWordmark) return mark;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        mark,
+        SizedBox(width: size * 0.28),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'SIGNALDESK',
+              style: TextStyle(
+                color: markColor,
+                fontSize: size * 0.42,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.4,
+                height: 1.0,
+              ),
+            ),
+            Text(
+              '2027 OS',
+              style: TextStyle(
+                color: isDark ? const Color(0xFF9CA0A8) : const Color(0xFF3F4249),
+                fontSize: size * 0.22,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 class _SignalDeskLogoPainter extends CustomPainter {
-  final Color backgroundColor;
   final Color markColor;
+  final Color coralColor;
 
   const _SignalDeskLogoPainter({
-    required this.backgroundColor,
     required this.markColor,
+    required this.coralColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bgPaint = Paint()..color = backgroundColor;
-    final radius = Radius.circular(size.width * 0.22);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, radius),
-      bgPaint,
-    );
-
     final barPaint = Paint()..color = markColor;
-    final barWidth = size.width * 0.14;
-    final barRadius = Radius.circular(barWidth / 2);
+    final coralPaint = Paint()..color = coralColor;
 
-    // Left bar (medium)
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.24,
-          size.height * 0.42,
-          barWidth,
-          size.height * 0.34,
-        ),
-        barRadius,
+    // Top horizontal execution bar
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width * 0.12,
+        size.height * 0.22,
+        size.width * 0.76,
+        size.height * 0.18,
       ),
       barPaint,
     );
 
-    // Center bar (tallest)
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.43,
-          size.height * 0.24,
-          barWidth,
-          size.height * 0.52,
-        ),
-        barRadius,
+    // Bottom left structural bar
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width * 0.12,
+        size.height * 0.54,
+        size.width * 0.48,
+        size.height * 0.18,
       ),
       barPaint,
     );
 
-    // Right bar (short)
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.62,
-          size.height * 0.52,
-          barWidth,
-          size.height * 0.24,
-        ),
-        barRadius,
+    // Signal Coral action/leverage notch
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width * 0.68,
+        size.height * 0.54,
+        size.width * 0.20,
+        size.height * 0.24,
       ),
-      barPaint,
+      coralPaint,
     );
   }
 
   @override
   bool shouldRepaint(covariant _SignalDeskLogoPainter oldDelegate) {
-    return oldDelegate.backgroundColor != backgroundColor ||
-        oldDelegate.markColor != markColor;
+    return oldDelegate.markColor != markColor ||
+        oldDelegate.coralColor != coralColor;
   }
 }

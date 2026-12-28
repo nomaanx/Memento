@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:memento/core/widgets/memento_app_bar.dart';
 import 'package:memento/core/widgets/memento_card.dart';
