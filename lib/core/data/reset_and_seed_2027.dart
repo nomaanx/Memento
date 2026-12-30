@@ -6,7 +6,7 @@ import 'package:memento/core/database/database_helper.dart';
 import 'package:memento/core/storage/native_storage.dart';
 
 const String kOwnerEmail = 'nomanshaikh0998@gmail.com';
-const String kResetSeedGuardKey = 'masterplan_reset_seed_v2027_1_done';
+const String kResetSeedGuardKey = 'masterplan_seed_v2027_3';
 
 class ResetAndSeedResult {
   final bool wiped;
@@ -40,7 +40,7 @@ class ResetAndSeed2027 {
     'decision_logs',
     'weekly_memos',
     'focus_sessions',
-    'calendar_events',
+    'events',
     'journal_entries',
     'notes',
     'tasks',
@@ -109,6 +109,27 @@ class ResetAndSeed2027 {
     if (db != null) {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.transaction((txn) async {
+        // Seed Core Projects
+        const coreProjects = [
+          ('proj_signalfoundry', 'SignalFoundry — International Engineering', 'B2B AI & software systems (\$100,000 target)'),
+          ('proj_vela', 'Vela — AI Agent Operations Platform', 'Control plane for production AI agents'),
+          ('proj_signalos', 'SignalOS — Lead Intelligence & Sales Ops', 'Outbound enrichment, scoring & CEO Command Center'),
+          ('proj_signaldesk', 'SignalDesk — Digital Second Brain', 'Personal 2027 execution OS'),
+          ('proj_bca', 'Education — BCA at LJ University', '9.5+ GPA Semesters 5 & 6, zero backlogs'),
+        ];
+        for (final p in coreProjects) {
+          await txn.insert('projects', {
+            'id': '${p.$1}_$uid',
+            'name': p.$2,
+            'description': p.$3,
+            'priority': 'High',
+            'progress': 0.0,
+            'createdAt': now,
+            'updatedAt': now,
+            'userId': uid,
+          });
+        }
+
         for (final cat in Masterplan2027Seeder.categories) {
           final goalId = '${cat.id}_$uid';
           await txn.insert('goals', {
@@ -156,6 +177,25 @@ class ResetAndSeed2027 {
             'userId': uid,
           });
           tasksSeeded++;
+        }
+
+        // Seed key 2027 Events
+        final keyEvents = [
+          ('ev_umrah', 'Umrah — Makkah & Madinah', DateTime(2027, 2, 10, 9), DateTime(2027, 2, 20, 18)),
+          ('ev_uae', 'UAE Mainland Incorporation Review', DateTime(2027, 4, 15, 10), DateTime(2027, 4, 15, 12)),
+          ('ev_q3', 'Q3 SignalFoundry Revenue Checkpoint', DateTime(2027, 7, 15, 18), DateTime(2027, 7, 15, 19)),
+          ('ev_q4', 'Q4 Annual 2027 Audit', DateTime(2027, 12, 31, 18), DateTime(2027, 12, 31, 20)),
+        ];
+        for (final ev in keyEvents) {
+          await txn.insert('events', {
+            'id': '${ev.$1}_$uid',
+            'title': ev.$2,
+            'startTime': ev.$3.millisecondsSinceEpoch,
+            'endTime': ev.$4.millisecondsSinceEpoch,
+            'createdAt': now,
+            'updatedAt': now,
+            'userId': uid,
+          });
         }
 
         // Seed default 16h routine blocks

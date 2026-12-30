@@ -20,6 +20,8 @@ void main() {
         inMemoryDatabasePath,
         version: 1,
         onCreate: (db, version) async {
+          await db.execute('CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, priority TEXT, progress REAL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
+          await db.execute('CREATE TABLE events (id TEXT PRIMARY KEY, title TEXT NOT NULL, startTime INTEGER NOT NULL, endTime INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
           await db.execute('CREATE TABLE goals (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, targetValue REAL, currentValue REAL, unit TEXT, startDate INTEGER, deadline INTEGER, status TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
           await db.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, priority TEXT, status TEXT, dueDate INTEGER, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
           await db.execute('CREATE TABLE routine_blocks (id TEXT PRIMARY KEY, userId TEXT NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, startMinutes INTEGER NOT NULL, durationMinutes INTEGER NOT NULL, isProtected INTEGER NOT NULL DEFAULT 0)');

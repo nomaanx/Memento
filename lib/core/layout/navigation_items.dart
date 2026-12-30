@@ -28,6 +28,18 @@ const List<NavigationItem> appNavigationItems = [
     route: '/command-center',
   ),
   NavigationItem(
+    label: 'Voice AI',
+    icon: Icons.mic_none_outlined,
+    activeIcon: Icons.mic_rounded,
+    route: '/voice-agent',
+  ),
+  NavigationItem(
+    label: 'Routine',
+    icon: Icons.schedule_outlined,
+    activeIcon: Icons.schedule_rounded,
+    route: '/routine',
+  ),
+  NavigationItem(
     label: 'Focus',
     icon: Icons.timer_outlined,
     activeIcon: Icons.timer_rounded,

@@ -30,7 +30,7 @@ class LiveNewsService {
           'https://news.google.com/rss/search?q=$encoded&hl=en-IN&gl=IN&ceid=IN:en';
       final res = await _dio.get<String>(url);
       final items = parseRssXml(res.data ?? '');
-      return LiveNewsResult(items: items.take(5).toList());
+      return LiveNewsResult(items: items.take(15).toList());
     } catch (_) {
       return const LiveNewsResult(
         errorMessage:
@@ -72,7 +72,7 @@ class LiveNewsService {
           'https://api.github.com/search/repositories?q=AI+agent+created:>$dateStr&sort=stars&order=desc&per_page=8';
       final res = await _dio.get<Map<String, dynamic>>(url);
       final raw = (res.data?['items'] as List<dynamic>?) ?? const [];
-      final items = raw.take(5).map((e) {
+      final items = raw.take(15).map((e) {
         final m = e as Map<String, dynamic>;
         return VoiceNewsSource(
           title: m['full_name'] as String? ?? 'Repo',

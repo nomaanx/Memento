@@ -1,26 +1,107 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import 'package:memento/core/database/database_helper.dart';
+import 'package:memento/core/theme/app_colors.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:memento/core/widgets/memento_app_bar.dart';
 import 'package:memento/core/widgets/memento_card.dart';
+import 'package:memento/features/auth/presentation/providers/auth_state_provider.dart';
 import 'package:memento/features/command_center/domain/founder_metrics_utils.dart';
 
-class RoutineScreen extends StatefulWidget {
+class RoutineScreen extends ConsumerStatefulWidget {
   const RoutineScreen({super.key});
 
   @override
-  State<RoutineScreen> createState() => _RoutineScreenState();
+  ConsumerState<RoutineScreen> createState() => _RoutineScreenState();
 }
 
-class _RoutineScreenState extends State<RoutineScreen> {
-  final List<String> _salahBlocks = const ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-  int _quranMinutes = 30;
+class _RoutineScreenState extends ConsumerState<RoutineScreen> {
+  List<Map<String, Object?>> _blocks = const [];
+  Set<String> _completedBlockIdsToday = {};
+  bool _loading = true;
   int _socialCapMinutes = 30;
   final int _socialUsedMinutes = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _loadRoutine();
+  }
+
+  String get _uid =>
+      ref.read(authStateProvider.notifier).currentUser?.uid ?? 'local';
+
+  int get _todayKey {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+  }
+
+  Future<void> _loadRoutine() async {
+    setState(() => _loading = true);
+    try {
+      final db = await DatabaseHelper.instance.database;
+      final blocks = await db.query(
+        'routine_blocks',
+        where: 'userId = ?',
+        whereArgs: [_uid],
+        orderBy: 'startMinutes ASC',
+      );
+      final logs = await db.query(
+        'routine_logs',
+        where: 'userId = ? AND date = ? AND status = ?',
+        whereArgs: [_uid, _todayKey, 'completed'],
+      );
+      if (mounted) {
+        setState(() {
+          _blocks = blocks;
+          _completedBlockIdsToday =
+              logs.map((l) => l['blockId'] as String).toSet();
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggleBlock(Map<String, Object?> block, bool checked) async {
+    final blockId = block['id'] as String;
+    final duration = (block['durationMinutes'] as int?) ?? 20;
+    final db = await DatabaseHelper.instance.database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    if (checked) {
+      await db.insert('routine_logs', {
+        'id': const Uuid().v4(),
+        'userId': _uid,
+        'blockId': blockId,
+        'date': _todayKey,
+        'actualMinutes': duration,
+        'status': 'completed',
+        'createdAt': now,
+      });
+    } else {
+      await db.delete(
+        'routine_logs',
+        where: 'userId = ? AND blockId = ? AND date = ?',
+        whereArgs: [_uid, blockId, _todayKey],
+      );
+    }
+    await _loadRoutine();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accounted = _quranMinutes + _socialUsedMinutes + (5 * 20);
+    final semantic = theme.extension<MementoSemanticColors>();
+    final total = _blocks.length;
+    final done = _completedBlockIdsToday.length;
+    final scorePct = total == 0 ? 0 : ((done / total) * 100).round();
+    final accounted = _blocks
+        .where((b) => _completedBlockIdsToday.contains(b['id']))
+        .fold<int>(0, (s, b) => s + ((b['durationMinutes'] as int?) ?? 0));
     final missing = FounderMetricsUtils.computeMissingTimeMinutes(
       totalCapacityMinutes: 960,
       accountedMinutes: accounted,
@@ -28,67 +109,79 @@ class _RoutineScreenState extends State<RoutineScreen> {
 
     return Scaffold(
       appBar: const MementoAppBar(title: '16h Routine, Salah & Screen Time'),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.l),
-        children: [
-          MementoCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(AppSpacing.l),
               children: [
-                Text(
-                  '16-Hour Active Capacity',
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                MementoCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Today\'s Routine Score: $scorePct% ($done/$total)',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: scorePct >= 70 ? semantic?.completed : null,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${DateFormat.yMMMd().format(DateTime.now())} • Accounted: ${accounted}m • Missing: ${missing}m',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Accounted: ${accounted}m • Unaccounted (Missing Time): ${missing}m',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(height: AppSpacing.l),
+                if (_blocks.isEmpty)
+                  const MementoCard(
+                    child: Text('No routine blocks seeded yet for this account.'),
+                  )
+                else
+                  ..._blocks.map((b) {
+                    final id = b['id'] as String;
+                    final title = b['title'] as String? ?? 'Block';
+                    final mins = (b['durationMinutes'] as int?) ?? 20;
+                    final isDone = _completedBlockIdsToday.contains(id);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.s),
+                      child: MementoCard(
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: isDone,
+                          title: Text(title),
+                          subtitle: Text('$mins min'),
+                          onChanged: (v) => _toggleBlock(b, v ?? false),
+                        ),
+                      ),
+                    );
+                  }),
+                const SizedBox(height: AppSpacing.l),
+                MementoCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Social Media Budget: $_socialUsedMinutes / $_socialCapMinutes min',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      Slider(
+                        value: _socialCapMinutes.toDouble(),
+                        min: 0,
+                        max: 120,
+                        divisions: 12,
+                        onChanged: (v) =>
+                            setState(() => _socialCapMinutes = v.round()),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.l),
-          Text('Protected Salah Buffers', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: AppSpacing.s),
-          Wrap(
-            spacing: AppSpacing.s,
-            runSpacing: AppSpacing.s,
-            children: _salahBlocks
-                .map((s) => Chip(label: Text('$s (20m buffer)')))
-                .toList(),
-          ),
-          const SizedBox(height: AppSpacing.l),
-          MementoCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Quran Recitation Target: $_quranMinutes min/day', style: theme.textTheme.bodyMedium),
-                Slider(
-                  value: _quranMinutes.toDouble(),
-                  min: 10,
-                  max: 120,
-                  divisions: 11,
-                  onChanged: (v) => setState(() => _quranMinutes = v.round()),
-                ),
-                const Divider(),
-                Text(
-                  'Social Media Budget: $_socialUsedMinutes / $_socialCapMinutes min',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                Slider(
-                  value: _socialCapMinutes.toDouble(),
-                  min: 0,
-                  max: 120,
-                  divisions: 12,
-                  onChanged: (v) => setState(() => _socialCapMinutes = v.round()),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

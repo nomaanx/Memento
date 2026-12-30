@@ -63,7 +63,7 @@ class DatabaseHelper {
         final deletedProjects = await txn.delete('projects', where: 'userId = ?', whereArgs: [userId]);
         final deletedNotes = await txn.delete('notes', where: 'userId = ?', whereArgs: [userId]);
         final deletedJournal = await txn.delete('journal_entries', where: 'userId = ?', whereArgs: [userId]);
-        final deletedEvents = await txn.delete('calendar_events', where: 'userId = ?', whereArgs: [userId]);
+        final deletedEvents = await txn.delete('events', where: 'userId = ?', whereArgs: [userId]);
 
         int deletedGoals = 0;
         if (keptGoalIds.isEmpty) {
@@ -110,7 +110,7 @@ class DatabaseHelper {
     final deletedProjects = await adapter.delete('projects', where: 'userId = ?', whereArgs: [userId]);
     final deletedNotes = await adapter.delete('notes', where: 'userId = ?', whereArgs: [userId]);
     final deletedJournal = await adapter.delete('journal_entries', where: 'userId = ?', whereArgs: [userId]);
-    final deletedEvents = await adapter.delete('calendar_events', where: 'userId = ?', whereArgs: [userId]);
+    final deletedEvents = await adapter.delete('events', where: 'userId = ?', whereArgs: [userId]);
 
     int deletedGoals = 0;
     for (final g in allGoals) {

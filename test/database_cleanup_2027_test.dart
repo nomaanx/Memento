@@ -17,7 +17,7 @@ void main() {
         await db.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
         await db.execute('CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
         await db.execute('CREATE TABLE journal_entries (id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL, date INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
-        await db.execute('CREATE TABLE calendar_events (id TEXT PRIMARY KEY, title TEXT NOT NULL, startTime INTEGER NOT NULL, endTime INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
+        await db.execute('CREATE TABLE events (id TEXT PRIMARY KEY, title TEXT NOT NULL, startTime INTEGER NOT NULL, endTime INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
         await db.execute('CREATE TABLE focus_sessions (id TEXT PRIMARY KEY, userId TEXT NOT NULL, startTime INTEGER NOT NULL, plannedDuration INTEGER NOT NULL, actualDuration INTEGER NOT NULL, status TEXT NOT NULL, createdAt INTEGER NOT NULL)');
         await db.execute('CREATE TABLE goals (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, deadline INTEGER, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, userId TEXT NOT NULL)');
       },
@@ -34,7 +34,7 @@ void main() {
     await db.insert('tasks', {'id': 't1', 'title': 'Old Task', 'createdAt': now, 'updatedAt': now, 'userId': u1});
     await db.insert('notes', {'id': 'n1', 'title': 'Old Note', 'content': 'c', 'createdAt': now, 'updatedAt': now, 'userId': u1});
     await db.insert('journal_entries', {'id': 'j1', 'title': 'J', 'content': 'c', 'date': now, 'createdAt': now, 'updatedAt': now, 'userId': u1});
-    await db.insert('calendar_events', {'id': 'e1', 'title': 'E', 'startTime': now, 'endTime': now, 'createdAt': now, 'updatedAt': now, 'userId': u1});
+    await db.insert('events', {'id': 'e1', 'title': 'E', 'startTime': now, 'endTime': now, 'createdAt': now, 'updatedAt': now, 'userId': u1});
     await db.insert('focus_sessions', {'id': 'f1', 'userId': u1, 'startTime': now, 'plannedDuration': 1500, 'actualDuration': 1500, 'status': 'completed', 'createdAt': now});
     await db.insert('goals', {'id': 'g_2026', 'title': '2026 Goal', 'description': 'Old', 'deadline': d2026, 'createdAt': now, 'updatedAt': now, 'userId': u1});
     await db.insert('goals', {'id': 'g_2027', 'title': 'SignalFoundry 2027', 'description': 'Keep', 'deadline': d2027, 'createdAt': now, 'updatedAt': now, 'userId': u1});

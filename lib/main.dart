@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+// ignore: deprecated_member_use - root Material ancestor for third-party widgets (table_calendar, fl_chart, etc.)
+import 'package:flutter/material.dart' as fm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -11,6 +13,10 @@ import 'core/storage/preferences_storage.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/providers/auth_state_provider.dart';
 import 'features/notifications/presentation/providers/notification_providers.dart';
+import 'core/data/reset_and_seed_2027.dart';
+import 'features/tasks/presentation/providers/task_provider.dart';
+import 'features/goals/presentation/providers/goal_provider.dart';
+import 'features/projects/presentation/providers/project_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,7 +75,22 @@ class _MementoAppState extends ConsumerState<MementoApp> {
     if (authUser != null) {
       pushService.onUserAuthenticated(authUser.uid);
       ref.read(reminderSchedulerServiceProvider).syncAllTaskReminders(authUser.uid);
+      _ensureOwnerSeeded(authUser.uid, authUser.email);
     }
+  }
+
+  Future<void> _ensureOwnerSeeded(String uid, String? email) async {
+    if ((email ?? '').trim().toLowerCase() != kOwnerEmail) return;
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      if (prefs.getBool(kResetSeedGuardKey) == true) return;
+      final res = await ResetAndSeed2027.execute(userId: uid, userEmail: email);
+      if (res.seeded && mounted) {
+        ref.invalidate(tasksProvider);
+        ref.invalidate(goalsProvider);
+        ref.invalidate(projectsProvider);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -82,6 +103,7 @@ class _MementoAppState extends ConsumerState<MementoApp> {
       if (next == AuthState.authenticated && authUser != null) {
         pushService.onUserAuthenticated(authUser.uid);
         ref.read(reminderSchedulerServiceProvider).syncAllTaskReminders(authUser.uid);
+        _ensureOwnerSeeded(authUser.uid, authUser.email);
       } else if (next == AuthState.unauthenticated) {
         pushService.onUserSignedOut();
       }
@@ -97,6 +119,10 @@ class _MementoAppState extends ConsumerState<MementoApp> {
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
       routerConfig: router,
+      builder: (context, child) => fm.Material(
+        type: fm.MaterialType.transparency,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

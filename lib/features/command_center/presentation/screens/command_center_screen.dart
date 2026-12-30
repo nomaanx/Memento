@@ -145,6 +145,11 @@ class _CommandCenterScreenState extends ConsumerState<CommandCenterScreen>
         title: '2027 Command Center',
         actions: [
           IconButton(
+            icon: const Icon(Icons.mic, color: Color(0xFFE85D2A)),
+            tooltip: 'Voice AI',
+            onPressed: () => context.push('/voice-agent'),
+          ),
+          IconButton(
             icon: const Icon(Icons.flag_outlined),
             tooltip: 'Manage Goals',
             onPressed: () => context.push('/goals'),
