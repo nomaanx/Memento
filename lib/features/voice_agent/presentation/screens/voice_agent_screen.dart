@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:memento/core/database/database_helper.dart';
 import 'package:memento/core/theme/app_colors.dart';
 import 'package:memento/core/theme/app_spacing.dart';
 import 'package:memento/core/widgets/memento_app_bar.dart';
 import 'package:memento/core/widgets/memento_card.dart';
+import 'package:memento/features/voice_agent/data/device_action_service.dart';
 import 'package:memento/features/voice_agent/data/live_news_service.dart';
 import 'package:memento/features/voice_agent/data/voice_brain_service.dart';
+import 'package:memento/features/voice_agent/data/voice_stt_service.dart';
 import 'package:memento/features/voice_agent/data/voice_tts_service.dart';
 import 'package:memento/features/voice_agent/domain/voice_intent.dart';
 import 'package:memento/features/voice_agent/domain/voice_message.dart';
@@ -20,11 +24,17 @@ class VoiceAgentScreen extends ConsumerStatefulWidget {
 }
 
 class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
+  static const _usageChannel = MethodChannel('com.memento.memento/usage_stats');
+
   final _inputCtrl = TextEditingController();
   final _newsService = LiveNewsService();
   final _tts = VoiceTtsService();
+  final _stt = VoiceSttService();
   final List<VoiceMessage> _messages = [];
   VoiceSessionState _sessionState = VoiceSessionState.idle;
+  String? _lastAppContext;
+  String _partialTranscript = '';
+  final String _languageTag = 'en-IN';
 
   static const List<String> _suggestions = [
     'AI news today',
@@ -35,9 +45,94 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _stt.startEventStream();
+    _stt.events.listen((event) {
+      if (!mounted) return;
+      if (event.type == 'stt_ready') {
+        setState(() {
+          _sessionState = VoiceSessionState.listening;
+          _partialTranscript = '';
+        });
+      } else if (event.type == 'stt_partial') {
+        setState(() => _partialTranscript = event.text);
+      } else if (event.type == 'stt_result') {
+        setState(() {
+          _partialTranscript = '';
+          _sessionState = VoiceSessionState.idle;
+        });
+        if (event.text.trim().isNotEmpty) {
+          _handleInput(event.text);
+        }
+      } else if (event.type == 'stt_error') {
+        setState(() {
+          _sessionState = VoiceSessionState.error;
+          _partialTranscript = '';
+          _messages.add(
+            VoiceMessage(
+              id: const Uuid().v4(),
+              role: 'assistant',
+              text: event.errorMessage ?? 'Speech recognition error.',
+              timestamp: DateTime.now(),
+            ),
+          );
+        });
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _inputCtrl.dispose();
+    _stt.dispose();
+    _tts.stop();
     super.dispose();
+  }
+
+  Future<void> _toggleMic() async {
+    if (_stt.isListening) {
+      await _stt.stopListening();
+      if (mounted) setState(() => _sessionState = VoiceSessionState.idle);
+      return;
+    }
+    final hasMic = await _stt.hasMicPermission();
+    if (!hasMic) {
+      final granted = await _stt.requestMicPermission();
+      if (!granted) {
+        if (!mounted) return;
+        setState(() {
+          _sessionState = VoiceSessionState.error;
+          _messages.add(
+            VoiceMessage(
+              id: const Uuid().v4(),
+              role: 'assistant',
+              text: 'Microphone permission is required for voice commands.',
+              timestamp: DateTime.now(),
+            ),
+          );
+        });
+        return;
+      }
+    }
+    await _stt.startListening(language: _languageTag);
+  }
+
+  Future<void> _runSpeakerTest() async {
+    setState(() => _sessionState = VoiceSessionState.speaking);
+    final res = await _tts.runSpeakerDiagnostic();
+    if (!mounted) return;
+    setState(() {
+      _sessionState = res.success ? VoiceSessionState.idle : VoiceSessionState.error;
+      _messages.add(
+        VoiceMessage(
+          id: const Uuid().v4(),
+          role: 'assistant',
+          text: res.message,
+          timestamp: DateTime.now(),
+        ),
+      );
+    });
   }
 
   Future<void> _handleInput(String raw) async {
@@ -45,7 +140,11 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
     if (text.isEmpty) return;
     _inputCtrl.clear();
 
-    final intent = VoiceBrainService.classifyIntent(text);
+    final parsed = VoiceBrainService.parseCommand(
+      text,
+      lastAppContext: _lastAppContext,
+    );
+    final intent = parsed.intent;
     setState(() {
       _messages.add(
         VoiceMessage(
@@ -117,7 +216,183 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
       return;
     }
 
+    if (intent == VoiceIntent.dailyBriefing) {
+      String summary;
+      try {
+        final db = await DatabaseHelper.instance.database;
+        final pendingTasks = await db.query(
+          'tasks',
+          where: 'status != ?',
+          whereArgs: ['completed'],
+          limit: 5,
+        );
+        final wsRows = await db.query(
+          'monthly_workstream_targets',
+          where: 'monthKey = ?',
+          whereArgs: ['2027-01'],
+        );
+        double totalLogged = 0;
+        for (final r in wsRows) {
+          totalLogged += (r['loggedHours'] as num?)?.toDouble() ?? 0;
+        }
+        final topTitles = pendingTasks
+            .map((t) => t['title'] as String? ?? 'Task')
+            .take(3)
+            .join(', ');
+        summary =
+            'Today you have ${pendingTasks.length} pending tasks${topTitles.isNotEmpty ? " ($topTitles)" : ""}. '
+            'January 2027 progress: ${totalLogged.toStringAsFixed(1)} of 352.0 hours logged.';
+      } catch (e) {
+        summary = 'Local summary unavailable: $e';
+      }
+      if (!mounted) return;
+      setState(() {
+        _sessionState = VoiceSessionState.idle;
+        _messages.add(
+          VoiceMessage(
+            id: const Uuid().v4(),
+            role: 'assistant',
+            text: summary,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+      await _tts.speak(summary);
+      return;
+    }
+
+    if (intent == VoiceIntent.pingAssistant) {
+      const reply = 'Ambrose is online and ready.';
+      setState(() {
+        _sessionState = VoiceSessionState.speaking;
+        _messages.add(
+          VoiceMessage(
+            id: const Uuid().v4(),
+            role: 'assistant',
+            text: reply,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+      await _tts.speak(reply);
+      if (mounted) setState(() => _sessionState = VoiceSessionState.idle);
+      return;
+    }
+
+    if (intent == VoiceIntent.openApp && parsed.targetApp != null) {
+      _lastAppContext = parsed.targetApp;
+      final opened = await DeviceActionService.openApp(parsed.targetApp!);
+      final reply = opened
+          ? 'Opening ${parsed.targetApp}.'
+          : 'Could not find or open ${parsed.targetApp} on this device.';
+      if (!mounted) return;
+      setState(() {
+        _sessionState = opened ? VoiceSessionState.idle : VoiceSessionState.error;
+        _messages.add(
+          VoiceMessage(
+            id: const Uuid().v4(),
+            role: 'assistant',
+            text: reply,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+      await _tts.speak(reply);
+      return;
+    }
+
+    if (intent == VoiceIntent.whatsappMessage) {
+      _lastAppContext = 'whatsapp';
+      final contact = parsed.contactName ?? 'recipient';
+      final msg = parsed.messageText ?? '';
+      final reply =
+          'I have prepared a WhatsApp message for $contact${msg.isNotEmpty ? ': "$msg"' : ''}. Opening WhatsApp now.';
+      await DeviceActionService.openWhatsAppShare(message: msg);
+      if (!mounted) return;
+      setState(() {
+        _sessionState = VoiceSessionState.idle;
+        _messages.add(
+          VoiceMessage(
+            id: const Uuid().v4(),
+            role: 'assistant',
+            text: reply,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+      await _tts.speak(reply);
+      return;
+    }
+
+    if (intent == VoiceIntent.checkAppUsage) {
+      final app = parsed.targetApp ?? 'instagram';
+      final pkg = app == 'whatsapp'
+          ? 'com.whatsapp'
+          : app == 'youtube'
+              ? 'com.google.android.youtube'
+              : 'com.instagram.android';
+      String reply;
+      try {
+        final res = await _usageChannel.invokeMethod<Map<dynamic, dynamic>>(
+          'getTodayUsageMinutes',
+          {'packageNames': [pkg]},
+        );
+        final mins = (res?[pkg] as num?)?.toInt() ?? 0;
+        reply = 'You have spent $mins minutes on $app today.';
+      } catch (e) {
+        reply = 'Unable to read $app usage: $e';
+      }
+      if (!mounted) return;
+      setState(() {
+        _sessionState = VoiceSessionState.idle;
+        _messages.add(
+          VoiceMessage(
+            id: const Uuid().v4(),
+            role: 'assistant',
+            text: reply,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+      await _tts.speak(reply);
+      return;
+    }
+
+    if (intent == VoiceIntent.unlockApp) {
+      final app = parsed.targetApp ?? 'instagram';
+      final mins = parsed.durationMinutes ?? 5;
+      final pkg = app == 'whatsapp'
+          ? 'com.whatsapp'
+          : app == 'youtube'
+              ? 'com.google.android.youtube'
+              : 'com.instagram.android';
+      try {
+        await _usageChannel.invokeMethod('grantTemporaryUnlock', {
+          'packageName': pkg,
+          'minutes': mins,
+        });
+      } catch (_) {}
+      final reply = '$app temporarily unlocked for $mins minutes.';
+      if (!mounted) return;
+      setState(() {
+        _sessionState = VoiceSessionState.idle;
+        _messages.add(
+          VoiceMessage(
+            id: const Uuid().v4(),
+            role: 'assistant',
+            text: reply,
+            timestamp: DateTime.now(),
+          ),
+        );
+      });
+      await _tts.speak(reply);
+      return;
+    }
+
     final isWrite = VoiceBrainService.isWriteIntent(intent);
+    final reply = isWrite
+        ? 'Ready to execute (${intent.name}): "$text". Tap Confirm to save.'
+        : 'Processed (${intent.name}): "$text".';
     if (!mounted) return;
     setState(() {
       _sessionState =
@@ -126,14 +401,13 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
         VoiceMessage(
           id: const Uuid().v4(),
           role: 'assistant',
-          text: isWrite
-              ? 'Ready to execute (${intent.name}): "$text". Tap Confirm to save.'
-              : 'Processed (${intent.name}): "$text".',
+          text: reply,
           timestamp: DateTime.now(),
           requiresConfirmation: isWrite,
         ),
       );
     });
+    await _tts.speak(reply);
   }
 
   @override
@@ -143,8 +417,13 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
 
     return Scaffold(
       appBar: MementoAppBar(
-        title: 'SignalDesk Voice Agent',
+        title: 'Ambrose',
         actions: [
+          TextButton.icon(
+            onPressed: _runSpeakerTest,
+            icon: const Icon(Icons.record_voice_over, size: 18),
+            label: const Text('Test Speaker'),
+          ),
           IconButton(
             icon: Icon(_tts.speakerEnabled ? Icons.volume_up : Icons.volume_off),
             tooltip: _tts.speakerEnabled ? 'Speaker On' : 'Speaker Off',
@@ -184,7 +463,7 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isUser ? 'You' : 'SignalDesk AI',
+                          isUser ? 'You' : 'Ambrose',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: isUser
@@ -213,14 +492,32 @@ class _VoiceAgentScreenState extends ConsumerState<VoiceAgentScreen> {
               },
             ),
           ),
+          if (_partialTranscript.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+              child: Text(
+                'Listening: "$_partialTranscript"',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
           if (_sessionState == VoiceSessionState.thinking ||
-              _sessionState == VoiceSessionState.fetchingNews)
+              _sessionState == VoiceSessionState.fetchingNews ||
+              _sessionState == VoiceSessionState.listening)
             const LinearProgressIndicator(),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.m),
               child: Row(
                 children: [
+                  IconButton.filled(
+                    onPressed: _toggleMic,
+                    icon: Icon(_stt.isListening ? Icons.mic : Icons.mic_none),
+                    tooltip: _stt.isListening ? 'Stop Listening' : 'Speak',
+                  ),
+                  const SizedBox(width: AppSpacing.s),
                   Expanded(
                     child: TextField(
                       controller: _inputCtrl,

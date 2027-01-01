@@ -7,6 +7,7 @@ enum BlueprintTrack {
   businessService('business_service'),
   commercialProduct('commercial_product'),
   privateTool('private_tool'),
+  internalCompanySystem('internal_company_system'),
   researchVenture('research_venture'),
   lifestyleVision('lifestyle_vision');
 
@@ -47,7 +48,11 @@ class WeeklyOsFocus {
 class Blueprint2027Seeder {
   Blueprint2027Seeder._();
 
-  static const String blueprintVersion = '2027_365_v1';
+  static const String blueprintVersion = '2027_complete_v2';
+
+  /// Exact macro math: 4*P + 4*C + 9*F = 540 + 660 + 495 = 1,695 kcal (105 kcal gap vs 1,800 kcal target).
+  static int computeMacroKcal({required int proteinG, required int carbsG, required int fatG}) =>
+      (proteinG * 4) + (carbsG * 4) + (fatG * 9);
 
   static const List<String> priorityHierarchy = [
     '1. Allah, deen & religious responsibilities',

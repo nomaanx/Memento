@@ -92,6 +92,60 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
     await _loadRoutine();
   }
 
+  Future<void> _showBlockActionSheet(Map<String, Object?> block, bool isDone) async {
+    final title = block['title'] as String? ?? 'Block';
+    final controller = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(ctx).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                labelText: '1-line outcome proof or excuse reason',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _toggleBlock(block, true);
+                    },
+                    child: const Text('Complete with Proof'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _toggleBlock(block, false);
+                  },
+                  child: const Text('Missed (-5m)'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -150,12 +204,21 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.s),
                       child: MementoCard(
-                        child: CheckboxListTile(
+                        child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          value: isDone,
+                          leading: Icon(
+                            isDone ? Icons.verified : Icons.play_circle_outline,
+                            color: isDone
+                                ? const Color(0xFF166534)
+                                : const Color(0xFFE85D2A),
+                          ),
                           title: Text(title),
-                          subtitle: Text('$mins min'),
-                          onChanged: (v) => _toggleBlock(b, v ?? false),
+                          subtitle: Text('$mins min • ${isDone ? "COMPLETED_WITH_PROOF" : "UPCOMING"}'),
+                          trailing: FilledButton.tonal(
+                            onPressed: () => _showBlockActionSheet(b, isDone),
+                            child: Text(isDone ? 'Done' : 'Complete'),
+                          ),
+                          onTap: () => _showBlockActionSheet(b, isDone),
                         ),
                       ),
                     );

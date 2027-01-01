@@ -9,7 +9,13 @@ import 'storage_adapter.dart';
 class NativeStorageAdapter implements StorageAdapter {
   Database? _db;
   Database? get rawDb => _db;
-  final int _version = 9;
+  final int _version = 11;
+
+  /// Executes [action] inside a real SQLite transaction on the underlying database.
+  Future<T> transaction<T>(Future<T> Function(Transaction txn) action) async {
+    if (_db == null) await initialize();
+    return _db!.transaction(action);
+  }
 
   @override
   Future<void> initialize() async {
@@ -334,6 +340,56 @@ class NativeStorageAdapter implements StorageAdapter {
           payloadJson TEXT NOT NULL,
           attempts INTEGER NOT NULL DEFAULT 0,
           createdAt INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 10) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS screen_time_budget (
+          date TEXT PRIMARY KEY,
+          baseMinutes INTEGER NOT NULL DEFAULT 45,
+          penaltyMinutes INTEGER NOT NULL DEFAULT 0,
+          effectiveCapMinutes INTEGER NOT NULL DEFAULT 45,
+          usedMinutes INTEGER NOT NULL DEFAULT 0,
+          lockedAt TEXT,
+          unlockAt TEXT
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS activity_ledger (
+          id TEXT PRIMARY KEY,
+          userId TEXT NOT NULL,
+          date TEXT NOT NULL,
+          timestamp INTEGER NOT NULL,
+          category TEXT NOT NULL,
+          title TEXT NOT NULL,
+          proofType TEXT,
+          proofValue TEXT,
+          status TEXT NOT NULL,
+          penaltyMinutes INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS task_proofs (
+          id TEXT PRIMARY KEY,
+          taskId TEXT NOT NULL,
+          proofType TEXT NOT NULL,
+          proofValue TEXT NOT NULL,
+          createdAt INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 11) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS work_passes (
+          id TEXT PRIMARY KEY,
+          userId TEXT NOT NULL,
+          weekKey TEXT NOT NULL,
+          startedAt INTEGER NOT NULL,
+          expiresAt INTEGER NOT NULL,
+          reason TEXT NOT NULL,
+          proofAttached INTEGER NOT NULL DEFAULT 0,
+          proofValue TEXT
         )
       ''');
     }
