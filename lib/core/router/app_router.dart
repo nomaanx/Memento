@@ -36,6 +36,9 @@ import 'package:memento/features/intelligence/presentation/screens/intelligence_
 import 'package:memento/features/command_center/presentation/screens/decision_journal_screen.dart';
 import 'package:memento/features/command_center/presentation/screens/weekly_ceo_memo_screen.dart';
 import 'package:memento/features/voice_agent/presentation/screens/voice_agent_screen.dart';
+import 'package:memento/features/analytics/presentation/screens/progress_2027_screen.dart';
+import 'package:memento/features/discipline/presentation/screens/instagram_blocker_screen.dart';
+import 'package:memento/features/discipline/presentation/screens/penalties_screen.dart';
 import 'package:memento/features/permissions/presentation/screens/permission_setup_screen.dart';
 import 'package:memento/features/focus/presentation/screens/focus_studio_screen.dart';
 import 'package:memento/features/notifications/presentation/screens/notification_settings_screen.dart';
@@ -158,6 +161,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/setup-permissions',
             builder: (context, state) => const PermissionSetupScreen(),
+          ),
+          GoRoute(
+            path: '/penalties',
+            builder: (context, state) => const PenaltiesScreen(),
+          ),
+          GoRoute(
+            path: '/instagram-blocker',
+            builder: (context, state) => const InstagramBlockerScreen(),
+          ),
+          GoRoute(
+            path: '/progress-2027',
+            builder: (context, state) => const Progress2027Screen(),
           ),
           GoRoute(
             path: '/signalos',
